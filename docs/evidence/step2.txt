@@ -1,0 +1,6 @@
+Step 2 evidence (run on PC WSL, containerlab lab "pco", 2026-11-29)
+BGP: isp-pe1<->hq-edge Established (hq-edge got 1 prefix: default; isp-pe1 got 1 prefix: 198.51.100.0/28); isp-pe1<->isp-pe2 iBGP Established
+hq-edge route: default via 192.0.2.1 dev eth1 proto bgp metric 20
+hq-pc1 -> 203.0.113.10: 3/3 ping replies, wget returns "internet-ok"
+NAT proof (tcpdump on isp-pe1 eth3): 198.51.100.1 > 203.0.113.10 ICMP echo request / reply (hq-pc1 is 10.10.10.11, translated)
+Not yet tested: BGP failover, branch, firewall rules

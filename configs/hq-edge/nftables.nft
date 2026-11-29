@@ -1,0 +1,7 @@
+flush ruleset
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    ip saddr 10.10.0.0/16 oifname "eth1" snat to 198.51.100.1
+  }
+}
