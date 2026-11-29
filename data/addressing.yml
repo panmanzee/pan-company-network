@@ -1,0 +1,24 @@
+# Source of truth for every address. Values are lab choices (documentation ranges), not a real network.
+asn: {isp: 64500, company: 65010}
+links:            # point-to-point /30s
+  hq_isp:     {net: 192.0.2.0/30,  a: {node: isp-pe1, ip: 192.0.2.1},  b: {node: hq-edge, ip: 192.0.2.2}}
+  br_isp:     {net: 192.0.2.4/30,  a: {node: isp-pe2, ip: 192.0.2.5},  b: {node: br-edge, ip: 192.0.2.6}}
+  isp_core:   {net: 192.0.2.8/30,  a: {node: isp-pe1, ip: 192.0.2.9},  b: {node: isp-pe2, ip: 192.0.2.10}}
+  site_tunnel: {net: 10.255.0.0/30, a: {node: hq-edge, ip: 10.255.0.1}, b: {node: br-edge, ip: 10.255.0.2}}
+internet: {net: 203.0.113.0/24, server: 203.0.113.10}
+public_blocks: {hq: 198.51.100.0/28, branch: 198.51.100.16/28}
+sites:
+  hq:
+    supernet: 10.10.0.0/16
+    vlans:
+      10: {name: users,   net: 10.10.10.0/24}
+      20: {name: servers, net: 10.10.20.0/24}
+      30: {name: guest,   net: 10.10.30.0/24}
+      40: {name: voip,    net: 10.10.40.0/24}
+      99: {name: mgmt,    net: 10.10.99.0/24}
+  branch:
+    supernet: 10.20.0.0/16
+    vlans:
+      10: {name: users, net: 10.20.10.0/24}
+      30: {name: guest, net: 10.20.30.0/24}
+      99: {name: mgmt,  net: 10.20.99.0/24}

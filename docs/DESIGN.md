@@ -1,5 +1,5 @@
 ---
-status: waiting
+status: in-progress
 date: 2026-11-30
 type: plan
 summary: Company Network v1 = HQ + Branch + simulated ISP, built with Containerlab, configured by Ansible, Git as source of truth.
@@ -83,9 +83,9 @@ Design doc first, addressing as data, one change per commit, config drift check 
 ## Decisions (defaults in bold)
 1. Core switch count: **one SR Linux (hq-core)**; two is realistic but doubles RAM.
 2. Site VPN: **WireGuard, GRE fallback**.
-3. Repo name: **company-network** (needs a GitHub URL from you to push).
+3. Repo name: **pan-company-network** (needs a GitHub URL from you to push).
 4. Terraform: **left out of v1**.
 5. Guest VLAN at branch: **yes**.
 
 ## Your notes
-(empty)
+Pan 2026-11-30: repo name pan-company-network; "go" with defaults for decisions 1,2,4,5 after explanation. PC (WSL) has 12 GB RAM, 12 cores; WireGuard is a kernel module there (CONFIG_WIREGUARD=m), still to be proven in step 4.
