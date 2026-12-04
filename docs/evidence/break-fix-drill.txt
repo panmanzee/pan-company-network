@@ -1,0 +1,53 @@
+Break-fix drill on PC WSL lab pco, 2026-12-04T21:15:04+07:00
+## 1. Break: someone wipes the HQ edge ruleset by hand
+$ docker exec clab-pco-hq-edge nft flush ruleset
+## 2. Detect: lab tests
+$ python3 -m pytest -q tests/test_lab.py
+FAILED tests/test_lab.py::test_internet_reachable[hq-pc1] - assert False
+FAILED tests/test_lab.py::test_internet_reachable[hq-guest1] - assert False
+FAILED tests/test_lab.py::test_internet_reachable[hq-srv] - assert False
+FAILED tests/test_lab.py::test_nat_source_is_public - AssertionError: assert ...
+FAILED tests/test_lab.py::test_firewall_blocks[hq-guest1-10.10.20.10] - Asser...
+FAILED tests/test_lab.py::test_firewall_blocks[hq-guest1-hq-pc1] - AssertionE...
+FAILED tests/test_lab.py::test_firewall_blocks[br-pc1-hq-guest1] - AssertionE...
+7 failed, 18 passed in 93.33s (0:01:33)
+## 3. Fix: re-apply the source of truth with Ansible
+$ ansible-playbook ansible/site.yml
+[WARNING]: No inventory was parsed, only implicit localhost is available
+[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
+
+PLAY [Apply company edge configs] **********************************************
+
+TASK [Rendered configs match data/addressing.yml] ******************************
+ok: [localhost]
+
+TASK [Syntax-check firewall/NAT ruleset] ***************************************
+ok: [localhost] => (item=hq-edge)
+ok: [localhost] => (item=br-edge)
+
+TASK [Apply firewall/NAT ruleset (atomic replace)] *****************************
+changed: [localhost] => (item=hq-edge)
+changed: [localhost] => (item=br-edge)
+
+TASK [Apply FRR config (frr-reload only pushes the diff)] **********************
+changed: [localhost] => (item=hq-edge)
+changed: [localhost] => (item=br-edge)
+
+TASK [Restart dnsmasq (DHCP/DNS)] **********************************************
+changed: [localhost] => (item=hq-edge)
+changed: [localhost] => (item=br-edge)
+
+TASK [Read BGP state] **********************************************************
+ok: [localhost] => (item=hq-edge)
+ok: [localhost] => (item=br-edge)
+
+TASK [Read OSPF neighbors over the tunnel] *************************************
+ok: [localhost]
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=7    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+## 4. Verify
+$ python3 -m pytest -q tests/test_lab.py
+.........................                                                [100%]
+25 passed in 23.85s

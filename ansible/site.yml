@@ -1,0 +1,62 @@
+# Push the rendered edge configs into the running lab and verify the result.
+# Run on the lab host:  ansible-playbook ansible/site.yml
+# Configs are rendered from data/addressing.yml (scripts/render.py) and bind-mounted into the
+# containers, so this play is the "apply + verify" step: atomic nftables replace, FRR diff reload,
+# dnsmasq restart, then BGP/OSPF health assertions.
+- name: Apply company edge configs
+  hosts: localhost
+  gather_facts: false
+  vars:
+    edges: [hq-edge, br-edge]
+    isp_peer: {hq-edge: 192.0.2.1, br-edge: 192.0.2.5}
+  tasks:
+    - name: Rendered configs match data/addressing.yml
+      ansible.builtin.command: python3 scripts/render.py --check
+      args: {chdir: "{{ playbook_dir }}/.."}
+      changed_when: false
+
+    - name: Syntax-check firewall/NAT ruleset
+      community.docker.docker_container_exec:
+        container: "clab-pco-{{ item }}"
+        command: nft -c -f /etc/nftables.nft
+      loop: "{{ edges }}"
+      changed_when: false
+
+    - name: Apply firewall/NAT ruleset (atomic replace)
+      community.docker.docker_container_exec:
+        container: "clab-pco-{{ item }}"
+        command: nft -f /etc/nftables.nft
+      loop: "{{ edges }}"
+
+    - name: Apply FRR config (frr-reload only pushes the diff)
+      community.docker.docker_container_exec:
+        container: "clab-pco-{{ item }}"
+        command: python3 /usr/lib/frr/frr-reload.py --reload /etc/frr/frr.conf
+      loop: "{{ edges }}"
+
+    - name: Restart dnsmasq (DHCP/DNS)
+      community.docker.docker_container_exec:
+        container: "clab-pco-{{ item }}"
+        command: sh -c "pkill dnsmasq; sleep 1; dnsmasq --conf-file=/etc/dnsmasq.conf"
+      loop: "{{ edges }}"
+
+    - name: Read BGP state
+      community.docker.docker_container_exec:
+        container: "clab-pco-{{ item }}"
+        command: vtysh -c "show bgp ipv4 unicast summary json"
+      loop: "{{ edges }}"
+      register: bgp
+      changed_when: false
+      until: (bgp.stdout | from_json).peers[isp_peer[item]].state == "Established"
+      retries: 15
+      delay: 2
+
+    - name: Read OSPF neighbors over the tunnel
+      community.docker.docker_container_exec:
+        container: clab-pco-hq-edge
+        command: vtysh -c "show ip ospf neighbor json"
+      register: ospf
+      changed_when: false
+      until: "'Full' in ospf.stdout"
+      retries: 20
+      delay: 2
