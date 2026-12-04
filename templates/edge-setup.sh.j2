@@ -1,0 +1,24 @@
+#!/bin/sh
+# {{ name }} setup, rendered from data/addressing.yml by scripts/render.py - do not edit by hand
+set -e
+sysctl -w net.ipv4.ip_forward=1
+ip route del default dev eth0 2>/dev/null || true      # mgmt default would beat the BGP default
+ip addr replace {{ me.ip }}/{{ d.links[('hq_isp' if site == 'hq' else 'br_isp')].net | plen }} dev eth1
+ip addr replace {{ pub_ip }}/32 dev lo                  # public NAT / VPN endpoint address
+ip link set eth2 up
+{% for id, v in vlans.items() %}
+ip link add link eth2 name eth2.{{ id }} type vlan id {{ id }} 2>/dev/null || true
+ip addr replace {{ v.net | gw }}/{{ v.net | plen }} dev eth2.{{ id }}
+ip link set eth2.{{ id }} up
+{% endfor %}
+# site-to-site WireGuard: keys are generated per lab run into lab/keys (git-ignored)
+ip link add wg0 type wireguard 2>/dev/null || true
+wg set wg0 listen-port 51820 private-key /keys/{{ name }}.key \
+  peer "$(cat /keys/{{ peer_name }}.pub)" endpoint {{ other_pub_ip }}:51820 \
+  allowed-ips {{ tun.net }},{{ other.supernet }},224.0.0.5/32 persistent-keepalive 10
+ip addr replace {{ tun_me.ip }}/{{ tun.net | plen }} dev wg0
+ip link set wg0 mtu 1420 up
+# reach the peer's public endpoint from our public address (so the ISP can route the reply)
+ip route replace {{ other_pub }} via {{ isp.ip }} dev eth1 src {{ pub_ip }}
+nft -f /etc/nftables.nft
+dnsmasq --conf-file=/etc/dnsmasq.conf

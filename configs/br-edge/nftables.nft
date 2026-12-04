@@ -1,0 +1,40 @@
+# br-edge firewall + NAT, rendered from data/addressing.yml - do not edit by hand
+flush ruleset
+define WAN = "eth1"
+define VPN = "wg0"
+table inet filter {
+  set internal { type ipv4_addr; flags interval; elements = { 10.0.0.0/8 } }
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state established,related accept
+    iifname "lo" accept
+    iifname "eth0" accept                       # containerlab mgmt
+    ip protocol icmp accept
+    iifname $WAN tcp dport 179 accept           # BGP from the ISP
+    iifname $WAN udp dport 51820 accept         # WireGuard from the peer site
+    iifname $VPN ip protocol ospf accept
+    iifname "eth2.*" udp dport { 53, 67 } accept
+    iifname "eth2.*" tcp dport 53 accept
+    counter drop
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+    ct state established,related accept
+    iifname "eth2.10" oifname "eth2.99" counter drop
+    iifname "eth2.10" accept
+    # guest: internet only, never internal networks
+    iifname "eth2.30" ip daddr @internal counter drop
+    iifname "eth2.30" oifname $WAN accept
+    # management: only reachable from management
+    iifname "eth2.99" accept
+    # traffic from the other site over the tunnel: everything except guest and mgmt
+    iifname $VPN oifname "eth2.10" accept
+    counter drop
+  }
+}
+table ip nat {
+  chain postrouting {
+    type nat hook postrouting priority 100;
+    ip saddr 10.20.0.0/16 oifname $WAN snat to 198.51.100.17
+  }
+}

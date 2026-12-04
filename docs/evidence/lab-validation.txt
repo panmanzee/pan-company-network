@@ -1,0 +1,118 @@
+Lab validation run on PC WSL (containerlab lab pco), 2026-12-04T21:11:54+07:00
+$ ./scripts/lab.sh up  (fresh deploy, then)
+$ python3 -m pytest -v tests/
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /root/net/pan-company-network
+plugins: anyio-4.16.0, platformdirs-4.14.7
+collecting ... collected 28 items
+
+tests/test_addressing.py::test_real_file_clean PASSED                    [  3%]
+tests/test_addressing.py::test_overlap_detected PASSED                   [  7%]
+tests/test_addressing.py::test_bad_link_ip PASSED                        [ 10%]
+tests/test_lab.py::test_bgp_established[hq-edge-192.0.2.1] PASSED        [ 14%]
+tests/test_lab.py::test_bgp_established[br-edge-192.0.2.5] PASSED        [ 17%]
+tests/test_lab.py::test_bgp_established[isp-pe1-192.0.2.10] PASSED       [ 21%]
+tests/test_lab.py::test_hq_edge_gets_only_default_from_isp PASSED        [ 25%]
+tests/test_lab.py::test_ospf_over_tunnel_full PASSED                     [ 28%]
+tests/test_lab.py::test_branch_lan_learned_by_ospf PASSED                [ 32%]
+tests/test_lab.py::test_dhcp_lease[hq-pc1-10.10.10.] PASSED              [ 35%]
+tests/test_lab.py::test_dhcp_lease[hq-pc2-10.10.10.] PASSED              [ 39%]
+tests/test_lab.py::test_dhcp_lease[hq-guest1-10.10.30.] PASSED           [ 42%]
+tests/test_lab.py::test_dhcp_lease[br-pc1-10.20.10.] PASSED              [ 46%]
+tests/test_lab.py::test_dhcp_lease[br-guest1-10.20.30.] PASSED           [ 50%]
+tests/test_lab.py::test_dns_internal_name PASSED                         [ 53%]
+tests/test_lab.py::test_internet_reachable[hq-pc1] PASSED                [ 57%]
+tests/test_lab.py::test_internet_reachable[hq-guest1] PASSED             [ 60%]
+tests/test_lab.py::test_internet_reachable[br-pc1] PASSED                [ 64%]
+tests/test_lab.py::test_internet_reachable[br-guest1] PASSED             [ 67%]
+tests/test_lab.py::test_internet_reachable[hq-srv] PASSED                [ 71%]
+tests/test_lab.py::test_nat_source_is_public PASSED                      [ 75%]
+tests/test_lab.py::test_users_reach_server_vlan PASSED                   [ 78%]
+tests/test_lab.py::test_branch_reaches_hq_server_over_tunnel PASSED      [ 82%]
+tests/test_lab.py::test_tunnel_traffic_is_encrypted_on_isp PASSED        [ 85%]
+tests/test_lab.py::test_firewall_blocks[hq-guest1-10.10.20.10] PASSED    [ 89%]
+tests/test_lab.py::test_firewall_blocks[br-guest1-10.10.20.10] PASSED    [ 92%]
+tests/test_lab.py::test_firewall_blocks[hq-guest1-hq-pc1] PASSED         [ 96%]
+tests/test_lab.py::test_firewall_blocks[br-pc1-hq-guest1] PASSED         [100%]
+
+============================= 28 passed in 26.06s ==============================
+
+$ docker exec clab-pco-hq-edge vtysh -c "show bgp ipv4 unicast summary"
+BGP router identifier 192.0.2.2, local AS number 65010 VRF default vrf-id 0
+BGP table version 2
+RIB entries 2, using 320 bytes of memory
+Peers 1, using 23 KiB of memory
+
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+192.0.2.1       4      64500         9         9        2    0    0 00:00:36            1        1 isp-pe1
+
+Total number of neighbors 1
+$ docker exec clab-pco-hq-edge vtysh -c "show ip ospf neighbor"
+
+Neighbor ID     Pri State           Up Time         Dead Time Address         Interface                        RXmtL RqstL DBsmL
+192.0.2.6         1 Full/-          29.081s           30.970s 10.255.0.2      wg0:10.255.0.1                       0     0     0
+
+$ docker exec clab-pco-hq-edge ip route
+default nhid 44 via 192.0.2.1 dev eth1 proto bgp metric 20 
+10.10.10.0/24 dev eth2.10 proto kernel scope link src 10.10.10.1 
+10.10.20.0/24 dev eth2.20 proto kernel scope link src 10.10.20.1 
+10.10.30.0/24 dev eth2.30 proto kernel scope link src 10.10.30.1 
+10.10.40.0/24 dev eth2.40 proto kernel scope link src 10.10.40.1 
+10.10.99.0/24 dev eth2.99 proto kernel scope link src 10.10.99.1 
+10.20.10.0/24 nhid 46 via 10.255.0.2 dev wg0 proto ospf metric 20 
+10.20.30.0/24 nhid 46 via 10.255.0.2 dev wg0 proto ospf metric 20 
+10.20.99.0/24 nhid 46 via 10.255.0.2 dev wg0 proto ospf metric 20 
+10.255.0.0/30 dev wg0 proto kernel scope link src 10.255.0.1 
+172.20.20.0/24 dev eth0 proto kernel scope link src 172.20.20.6 
+192.0.2.0/30 dev eth1 proto kernel scope link src 192.0.2.2 
+blackhole 198.51.100.0/28 proto 196 metric 20 
+198.51.100.16/28 via 192.0.2.1 dev eth1 src 198.51.100.1 
+$ docker exec clab-pco-hq-edge wg show (keys trimmed)
+interface: wg0
+  listening port: 51820
+
+peer: KD8BbkYrDoEnJth1eGscE41neJ7bKWb6uVj0i7kbQBw=
+  endpoint: 198.51.100.17:51820
+  allowed ips: 10.255.0.0/30, 10.20.0.0/16, 224.0.0.5/32
+  latest handshake: 34 seconds ago
+  transfer: 2.50 KiB received, 2.91 KiB sent
+  persistent keepalive: every 10 seconds
+$ docker exec clab-pco-hq-sw bridge vlan show
+port              vlan-id  
+eth1              10
+                  20
+                  30
+                  40
+                  99
+eth2              10 PVID Egress Untagged
+eth3              20 PVID Egress Untagged
+eth4              30 PVID Egress Untagged
+eth5              10 PVID Egress Untagged
+br0               1 PVID Egress Untagged
+$ docker exec clab-pco-hq-edge nft list chain inet filter forward
+table inet filter {
+	chain forward {
+		type filter hook forward priority filter; policy drop;
+		ct state established,related accept
+		iifname "eth2.10" oifname "eth2.99" counter packets 0 bytes 0 drop
+		iifname "eth2.10" accept
+		iifname "eth2.20" oifname "eth2.99" counter packets 0 bytes 0 drop
+		iifname "eth2.20" accept
+		iifname "eth2.30" ip daddr @internal counter packets 2 bytes 168 drop
+		iifname "eth2.30" oifname "eth1" accept
+		iifname "eth2.40" oifname "eth2.99" counter packets 0 bytes 0 drop
+		iifname "eth2.40" accept
+		iifname "eth2.99" accept
+		iifname "wg0" oifname "eth2.10" accept
+		iifname "wg0" oifname "eth2.20" accept
+		iifname "wg0" oifname "eth2.40" accept
+		counter packets 1 bytes 84 drop
+	}
+}
+$ docker exec clab-pco-br-pc1 traceroute -n 10.10.20.10
+traceroute to 10.10.20.10 (10.10.20.10), 30 hops max, 46 byte packets
+ 1  10.20.10.1  0.005 ms  0.004 ms  0.003 ms
+ 2  10.255.0.1  0.395 ms  0.431 ms  0.512 ms
+ 3  10.10.20.10  0.339 ms  4.312 ms  0.327 ms

@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Render every company-side node config from data/addressing.yml + templates/.
+Output goes to configs/<node>/ and is committed, so CI can fail if a template or the
+addressing data changed without re-rendering (git diff --exit-code)."""
+import ipaddress, pathlib, sys
+import yaml, jinja2
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+data = yaml.safe_load((ROOT / "data/addressing.yml").read_text())
+env = jinja2.Environment(loader=jinja2.FileSystemLoader(ROOT / "templates"),
+                         keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True,
+                         undefined=jinja2.StrictUndefined)
+
+def gw(net):      # first usable host = router
+    return str(next(ipaddress.ip_network(net).hosts()))
+def plen(net):
+    return ipaddress.ip_network(net).prefixlen
+def host(net, n):
+    return str(ipaddress.ip_network(net).network_address + n)
+env.filters.update(gw=gw, plen=plen, host=host)
+
+def site_ctx(site):
+    s = data["sites"][site]
+    other = "branch" if site == "hq" else "hq"
+    link = "hq_isp" if site == "hq" else "br_isp"
+    pub = data["public_blocks"][site]
+    return dict(d=data, site=site, s=s, vlans=s["vlans"], other=data["sites"][other],
+                isp=data["links"][link]["a"], me=data["links"][link]["b"],
+                pub=pub, pub_ip=host(pub, 1), other_pub=data["public_blocks"][other],
+                other_pub_ip=host(data["public_blocks"][other], 1),
+                tun=data["links"]["site_tunnel"], tun_me=data["links"]["site_tunnel"]["a" if site == "hq" else "b"],
+                tun_peer=data["links"]["site_tunnel"]["b" if site == "hq" else "a"],
+                mgmt_id=[i for i, v in s["vlans"].items() if v["name"] == "mgmt"][0],
+                name="hq-edge" if site == "hq" else "br-edge", peer_name="br-edge" if site == "hq" else "hq-edge")
+
+jobs = []
+for site in ("hq", "branch"):
+    c = site_ctx(site)
+    n = c["name"]
+    jobs += [(f"{n}/frr.conf", "edge-frr.conf.j2", c), (f"{n}/setup.sh", "edge-setup.sh.j2", c),
+             (f"{n}/nftables.nft", "edge-nftables.nft.j2", c), (f"{n}/dnsmasq.conf", "dnsmasq.conf.j2", c)]
+    sw = "hq-sw" if site == "hq" else "br-sw"
+    jobs.append((f"{sw}/setup.sh", "switch-setup.sh.j2", dict(c, ports=data["access_ports"][site])))
+
+check = "--check" in sys.argv
+bad = 0
+for out, tpl, ctx in jobs:
+    text = env.get_template(tpl).render(**ctx)
+    p = ROOT / "configs" / out
+    if check:
+        if not p.exists() or p.read_text() != text:
+            print(f"STALE {out}"); bad += 1
+    else:
+        p.parent.mkdir(parents=True, exist_ok=True); p.write_text(text); print(f"wrote configs/{out}")
+sys.exit(1 if bad else 0)

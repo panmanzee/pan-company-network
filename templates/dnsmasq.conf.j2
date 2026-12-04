@@ -1,0 +1,18 @@
+# {{ name }} DHCP + DNS, rendered from data/addressing.yml - do not edit by hand
+no-resolv
+server=1.1.1.1
+domain={{ site }}.lab
+local=/{{ site }}.lab/
+expand-hosts
+{% for id, v in vlans.items() %}
+{% if v.name in ('users', 'guest', 'voip') %}
+interface=eth2.{{ id }}
+dhcp-range=set:v{{ id }},{{ v.net | host(100) }},{{ v.net | host(199) }},255.255.255.0,1h
+dhcp-option=tag:v{{ id }},option:router,{{ v.net | gw }}
+dhcp-option=tag:v{{ id }},option:dns-server,{{ v.net | gw }}
+{% endif %}
+{% endfor %}
+host-record={{ name }}.{{ site }}.lab,{{ (vlans.values() | first).net | gw }}
+{% if site == 'hq' %}
+host-record=srv.hq.lab,{{ vlans[20].net | host(10) }}
+{% endif %}

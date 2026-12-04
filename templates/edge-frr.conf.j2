@@ -1,0 +1,38 @@
+frr defaults traditional
+hostname {{ name }}
+service integrated-vtysh-config
+!
+! rendered from data/addressing.yml by scripts/render.py - do not edit by hand
+ip route {{ pub }} blackhole
+!
+ip prefix-list OWN-PUBLIC seq 10 permit {{ pub }}
+ip prefix-list DEFAULT-ONLY seq 10 permit 0.0.0.0/0
+!
+route-map FROM-ISP permit 10
+ match ip address prefix-list DEFAULT-ONLY
+route-map TO-ISP permit 10
+ match ip address prefix-list OWN-PUBLIC
+!
+router bgp {{ d.asn.company }}
+ bgp router-id {{ me.ip }}
+ neighbor {{ isp.ip }} remote-as {{ d.asn.isp }}
+ neighbor {{ isp.ip }} description {{ isp.node }}
+ !
+ address-family ipv4 unicast
+  network {{ pub }}
+  neighbor {{ isp.ip }} route-map FROM-ISP in
+  neighbor {{ isp.ip }} route-map TO-ISP out
+ exit-address-family
+!
+interface wg0
+ ip ospf network point-to-point
+!
+router ospf
+ ospf router-id {{ me.ip }}
+ passive-interface default
+ no passive-interface wg0
+ network {{ tun.net }} area 0
+{% for id, v in vlans.items() %}
+ network {{ v.net }} area 0
+{% endfor %}
+!
