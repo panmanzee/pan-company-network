@@ -89,3 +89,9 @@ Design doc first, addressing as data, one change per commit, config drift check 
 
 ## Your notes
 Pan 2026-11-30: repo name pan-company-network; "go" with defaults for decisions 1,2,4,5 after explanation. PC (WSL) has 12 GB RAM, 12 cores; WireGuard is a kernel module there (CONFIG_WIREGUARD=m), still to be proven in step 4.
+
+## Build notes (2026-12-04)
+- Core: SR Linux replaced by Linux bridges with VLAN filtering + router-on-a-stick on the edges (lighter, faster lab). DHCP/DNS (dnsmasq) moved to the edges.
+- WireGuard proven in the WSL kernel; GRE fallback not needed. OSPF area 0 runs over wg0 (point-to-point).
+- Configs rendered from data/addressing.yml (scripts/render.py); Ansible applies + verifies them on the running lab.
+- Not built yet: Prometheus/Grafana, BGP failover tests, VoIP host. Evidence: docs/evidence/.
