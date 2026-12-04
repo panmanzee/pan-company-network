@@ -1,0 +1,25 @@
+name: ci
+# No lab in CI: these checks run on the source of truth and the rendered configs.
+# The live-lab tests (tests/test_lab.py) skip themselves here and run on the lab host.
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install tools
+        run: pip install pyyaml jinja2 pytest yamllint ansible-core
+      - name: Addressing has no overlaps / stray IPs
+        run: python3 scripts/check_addressing.py
+      - name: Rendered configs are up to date with data/addressing.yml
+        run: python3 scripts/render.py --check
+      - name: YAML lint
+        run: yamllint -d "{extends: relaxed, rules: {line-length: disable, commas: disable, colons: disable}}" data lab/company.clab.yml ansible .github
+      - name: Shell lint
+        run: shellcheck -S error scripts/*.sh configs/*/*.sh
+      - name: Ansible syntax
+        run: ansible-playbook --syntax-check ansible/site.yml
+      - name: Unit tests (lab tests skip without a running lab)
+        run: pytest -v tests
