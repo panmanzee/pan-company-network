@@ -16,7 +16,9 @@ jobs:
       - name: Rendered configs are up to date with data/addressing.yml
         run: python3 scripts/render.py --check
       - name: YAML lint
-        run: yamllint -d "{extends: relaxed, rules: {line-length: disable, commas: disable, colons: disable}}" data lab/company.clab.yml ansible .github
+        run: >-
+          yamllint -d '{extends: relaxed, rules: {line-length: disable, commas: disable, colons: disable}}'
+          data lab/company.clab.yml ansible .github
       - name: Shell lint
         run: shellcheck -S error scripts/*.sh configs/*/*.sh
       - name: Ansible syntax
