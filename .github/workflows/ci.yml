@@ -20,9 +20,17 @@ jobs:
       - name: YAML lint
         run: >-
           yamllint -d '{extends: relaxed, rules: {line-length: disable, commas: disable, colons: disable}}'
-          data lab/company.clab.yml ansible .github
+          data lab/company.clab.yml ansible monitoring .github
       - name: Shell lint
-        run: shellcheck -S error scripts/*.sh configs/*/*.sh
+        run: shellcheck -S error scripts/*.sh configs/*/*.sh monitoring/*.sh
+      - name: Prometheus config and alert rules (promtool)
+        run: |
+          curl -sL https://github.com/prometheus/prometheus/releases/download/v2.55.1/prometheus-2.55.1.linux-amd64.tar.gz | tar xz
+          P=prometheus-2.55.1.linux-amd64/promtool
+          cd monitoring
+          ../$P check config prometheus.yml
+          ../$P check rules alerts.yml
+          ../$P test rules alerts.test.yml
       - name: Ansible syntax
         run: ansible-playbook --syntax-check ansible/site.yml
       - name: Unit tests (lab tests skip without a running lab)
