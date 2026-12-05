@@ -10,21 +10,24 @@ topology:
     # ---- simulated ISP (AS64500) ----
     isp-pe1:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/isp-pe1/frr.conf:/etc/frr/frr.conf, ../configs/isp-pe1/vtysh.conf:/etc/frr/vtysh.conf]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/isp-pe1/frr.conf:/etc/frr/frr.conf, ../configs/isp-pe1/vtysh.conf:/etc/frr/vtysh.conf, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
       exec:
         - sysctl -w net.ipv4.ip_forward=1
         - ip route del default dev eth0
         - ip addr add 192.0.2.1/30 dev eth1
         - ip addr add 192.0.2.9/30 dev eth2
         - ip addr add 203.0.113.1/24 dev eth3
+        - sh /start-exporter.sh
     isp-pe2:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/isp-pe2/frr.conf:/etc/frr/frr.conf, ../configs/isp-pe2/vtysh.conf:/etc/frr/vtysh.conf]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/isp-pe2/frr.conf:/etc/frr/frr.conf, ../configs/isp-pe2/vtysh.conf:/etc/frr/vtysh.conf, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
       exec:
         - sysctl -w net.ipv4.ip_forward=1
         - ip route del default dev eth0
         - ip addr add 192.0.2.5/30 dev eth1
         - ip addr add 192.0.2.10/30 dev eth2
+        - ip addr add 192.0.2.13/30 dev eth3
+        - sh /start-exporter.sh
     internet:
       image: busybox:1.36
       binds: [../configs/internet/start.sh:/start.sh]
@@ -32,11 +35,22 @@ topology:
         - ip addr add 203.0.113.10/24 dev eth1
         - ip route replace default via 203.0.113.1
         - sh /start.sh
+    # ---- monitoring: out-of-band on the management network only ----
+    prometheus:
+      image: prom/prometheus:v2.55.1
+      binds: [../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml, ../monitoring/alerts.yml:/etc/prometheus/alerts.yml]
+      cmd: --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=2h
+      ports: ["9090:9090"]
+    grafana:
+      image: grafana/grafana:11.3.0
+      env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_SECURITY_ADMIN_PASSWORD: lab}
+      binds: [../monitoring/grafana/provisioning:/etc/grafana/provisioning, ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards]
+      ports: ["3000:3000"]
     # ---- HQ (AS65010) ----
     hq-edge:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/hq-edge/frr.conf:/etc/frr/frr.conf, ../configs/hq-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/hq-edge/nftables.nft:/etc/nftables.nft, ../configs/hq-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/hq-edge/setup.sh:/setup.sh, keys:/keys]
-      exec: [sh /setup.sh]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/hq-edge/frr.conf:/etc/frr/frr.conf, ../configs/hq-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/hq-edge/nftables.nft:/etc/nftables.nft, ../configs/hq-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/hq-edge/setup.sh:/setup.sh, keys:/keys, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
+      exec: [sh /setup.sh, sh /start-exporter.sh]
     hq-sw:
       image: pan-frr:10.7.1
       binds: [../configs/hq-sw/setup.sh:/setup.sh]
@@ -60,8 +74,8 @@ topology:
     # ---- Branch (AS65010) ----
     br-edge:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/br-edge/frr.conf:/etc/frr/frr.conf, ../configs/br-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/br-edge/nftables.nft:/etc/nftables.nft, ../configs/br-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/br-edge/setup.sh:/setup.sh, keys:/keys]
-      exec: [sh /setup.sh]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/br-edge/frr.conf:/etc/frr/frr.conf, ../configs/br-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/br-edge/nftables.nft:/etc/nftables.nft, ../configs/br-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/br-edge/setup.sh:/setup.sh, keys:/keys, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
+      exec: [sh /setup.sh, sh /start-exporter.sh]
     br-sw:
       image: pan-frr:10.7.1
       binds: [../configs/br-sw/setup.sh:/setup.sh]
@@ -78,6 +92,7 @@ topology:
     - endpoints: ["isp-pe1:eth1", "hq-edge:eth1"]
     - endpoints: ["isp-pe1:eth2", "isp-pe2:eth2"]
     - endpoints: ["isp-pe1:eth3", "internet:eth1"]
+    - endpoints: ["isp-pe2:eth3", "hq-edge:eth3"]
     - endpoints: ["isp-pe2:eth1", "br-edge:eth1"]
     - endpoints: ["hq-edge:eth2", "hq-sw:eth1"]
     - endpoints: ["hq-sw:eth2", "hq-pc1:eth1"]

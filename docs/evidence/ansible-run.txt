@@ -1,0 +1,34 @@
+[WARNING]: No inventory was parsed, only implicit localhost is available
+[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
+
+PLAY [Apply company edge configs] **********************************************
+
+TASK [Rendered configs match data/addressing.yml] ******************************
+ok: [localhost]
+
+TASK [Syntax-check firewall/NAT ruleset] ***************************************
+ok: [localhost] => (item=hq-edge)
+ok: [localhost] => (item=br-edge)
+
+TASK [Apply firewall/NAT ruleset (atomic replace)] *****************************
+changed: [localhost] => (item=hq-edge)
+changed: [localhost] => (item=br-edge)
+
+TASK [Apply FRR config (frr-reload only pushes the diff)] **********************
+changed: [localhost] => (item=hq-edge)
+changed: [localhost] => (item=br-edge)
+
+TASK [Restart dnsmasq (DHCP/DNS)] **********************************************
+changed: [localhost] => (item=hq-edge)
+changed: [localhost] => (item=br-edge)
+
+TASK [Read BGP state] **********************************************************
+ok: [localhost] => (item=hq-edge)
+ok: [localhost] => (item=br-edge)
+
+TASK [Read OSPF neighbors over the tunnel] *************************************
+ok: [localhost]
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=7    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

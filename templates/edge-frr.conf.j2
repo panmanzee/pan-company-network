@@ -8,20 +8,36 @@ ip route {{ pub }} blackhole
 ip prefix-list OWN-PUBLIC seq 10 permit {{ pub }}
 ip prefix-list DEFAULT-ONLY seq 10 permit 0.0.0.0/0
 !
-route-map FROM-ISP permit 10
+{% for u in ups %}
+route-map FROM-ISP-{{ u.role | upper }} permit 10
  match ip address prefix-list DEFAULT-ONLY
-route-map TO-ISP permit 10
+{% if ups | length > 1 %}
+ set local-preference {{ 200 if u.role == 'primary' else 100 }}
+{% endif %}
+route-map TO-ISP-{{ u.role | upper }} permit 10
  match ip address prefix-list OWN-PUBLIC
+{% if u.role == 'backup' %}
+ set as-path prepend {{ d.asn.company }} {{ d.asn.company }}
+{% endif %}
+{% endfor %}
+! BGP routes are installed with our public address as source, so VPN/NAT traffic leaves with it on any uplink
+route-map SET-SRC permit 10
+ set src {{ pub_ip }}
+ip protocol bgp route-map SET-SRC
 !
 router bgp {{ d.asn.company }}
  bgp router-id {{ me.ip }}
- neighbor {{ isp.ip }} remote-as {{ d.asn.isp }}
- neighbor {{ isp.ip }} description {{ isp.node }}
+{% for u in ups %}
+ neighbor {{ u.isp.ip }} remote-as {{ d.asn.isp }}
+ neighbor {{ u.isp.ip }} description {{ u.isp.node }}
+{% endfor %}
  !
  address-family ipv4 unicast
   network {{ pub }}
-  neighbor {{ isp.ip }} route-map FROM-ISP in
-  neighbor {{ isp.ip }} route-map TO-ISP out
+{% for u in ups %}
+  neighbor {{ u.isp.ip }} route-map FROM-ISP-{{ u.role | upper }} in
+  neighbor {{ u.isp.ip }} route-map TO-ISP-{{ u.role | upper }} out
+{% endfor %}
  exit-address-family
 !
 interface wg0

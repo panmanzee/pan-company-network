@@ -1,0 +1,56 @@
+# promtool test rules monitoring/alerts.test.yml
+rule_files:
+  - alerts.yml
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'lab_bgp_peer_up{node="hq-edge",peer="192.0.2.1",description="isp-pe1"}'
+        values: "1x4 0x10"
+      - series: 'lab_bgp_peer_up{node="br-edge",peer="192.0.2.5",description="isp-pe2"}'
+        values: "1x14"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: BGPSessionDown
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: BGPSessionDown
+        exp_alerts:
+          - exp_labels: {severity: critical, node: hq-edge, peer: 192.0.2.1, description: isp-pe1}
+            exp_annotations:
+              summary: "hq-edge: BGP session to 192.0.2.1 (isp-pe1) is down"
+  - interval: 5s
+    input_series:
+      - series: 'lab_ospf_neighbors_full{job="edge",node="hq-edge"}'
+        values: "1x4 0x10"
+      - series: 'lab_interface_up{node="hq-edge",interface="eth1"}'
+        values: "1x4 0x10"
+      - series: 'lab_wireguard_handshake_age_seconds{node="br-edge",interface="wg0",peer="abcd1234"}'
+        values: "20x14"
+    alert_rule_test:
+      - eval_time: 45s
+        alertname: OSPFNeighborDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: edge, node: hq-edge}
+            exp_annotations:
+              summary: "hq-edge: no OSPF neighbor in Full state (site tunnel down?)"
+      - eval_time: 45s
+        alertname: InterfaceDown
+        exp_alerts:
+          - exp_labels: {severity: warning, node: hq-edge, interface: eth1}
+            exp_annotations:
+              summary: "hq-edge: interface eth1 is down"
+      - eval_time: 45s
+        alertname: TunnelHandshakeStale
+        exp_alerts: []
+  - interval: 5s
+    input_series:
+      - series: 'lab_wireguard_handshake_age_seconds{node="br-edge",interface="wg0",peer="abcd1234"}'
+        values: "100 200 400x12"
+    alert_rule_test:
+      - eval_time: 60s
+        alertname: TunnelHandshakeStale
+        exp_alerts:
+          - exp_labels: {severity: warning, node: br-edge, interface: wg0, peer: abcd1234}
+            exp_annotations:
+              summary: "br-edge: WireGuard handshake older than 5 minutes"

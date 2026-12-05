@@ -22,10 +22,16 @@ env.filters.update(gw=gw, plen=plen, host=host)
 def site_ctx(site):
     s = data["sites"][site]
     other = "branch" if site == "hq" else "hq"
-    link = "hq_isp" if site == "hq" else "br_isp"
     pub = data["public_blocks"][site]
+    ups = []
+    for i, u in enumerate(data["uplinks"][site]):
+        l = data["links"][u["link"]]
+        ups.append(dict(iface=u["iface"], isp=l["a"], me=l["b"], net=l["net"], role="primary" if i == 0 else "backup"))
+    srv = lambda st: [i for i, v in data["sites"][st]["vlans"].items() if v["name"] == "servers"]
     return dict(d=data, site=site, s=s, vlans=s["vlans"], other=data["sites"][other],
-                isp=data["links"][link]["a"], me=data["links"][link]["b"],
+                ups=ups, isp=ups[0]["isp"], me=ups[0]["me"], policy=data["policy"],
+                srv_id=(srv(site) or [None])[0],
+                srv_remote=(data["sites"][other]["vlans"][srv(other)[0]]["net"] if srv(other) else None),
                 pub=pub, pub_ip=host(pub, 1), other_pub=data["public_blocks"][other],
                 other_pub_ip=host(data["public_blocks"][other], 1),
                 tun=data["links"]["site_tunnel"], tun_me=data["links"]["site_tunnel"]["a" if site == "hq" else "b"],

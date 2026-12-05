@@ -3,6 +3,7 @@ asn: {isp: 64500, company: 65010}
 links:            # point-to-point /30s
   hq_isp:     {net: 192.0.2.0/30,  a: {node: isp-pe1, ip: 192.0.2.1},  b: {node: hq-edge, ip: 192.0.2.2}}
   br_isp:     {net: 192.0.2.4/30,  a: {node: isp-pe2, ip: 192.0.2.5},  b: {node: br-edge, ip: 192.0.2.6}}
+  hq_isp2:    {net: 192.0.2.12/30, a: {node: isp-pe2, ip: 192.0.2.13}, b: {node: hq-edge, ip: 192.0.2.14}}
   isp_core:   {net: 192.0.2.8/30,  a: {node: isp-pe1, ip: 192.0.2.9},  b: {node: isp-pe2, ip: 192.0.2.10}}
   site_tunnel: {net: 10.255.0.0/30, a: {node: hq-edge, ip: 10.255.0.1}, b: {node: br-edge, ip: 10.255.0.2}}
 internet: {net: 203.0.113.0/24, server: 203.0.113.10}
@@ -25,3 +26,9 @@ sites:
 access_ports:     # access switch port -> VLAN (eth1 is always the trunk to the edge)
   hq:     {eth2: 10, eth3: 20, eth4: 30, eth5: 10}
   branch: {eth2: 10, eth3: 30}
+uplinks:          # edge uplinks in priority order: first = primary (local-pref 200), others = backup (AS-path prepend)
+  hq:     [{link: hq_isp, iface: eth1}, {link: hq_isp2, iface: eth3}]
+  branch: [{link: br_isp, iface: eth1}]
+policy:           # firewall: what may cross from users to the servers VLAN, and from servers to the internet
+  users_to_servers: {tcp: [53, 80, 443], udp: [53]}
+  servers_to_internet: {tcp: [80, 443], udp: [53, 123]}

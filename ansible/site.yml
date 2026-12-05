@@ -8,7 +8,6 @@
   gather_facts: false
   vars:
     edges: [hq-edge, br-edge]
-    isp_peer: {hq-edge: 192.0.2.1, br-edge: 192.0.2.5}
   tasks:
     - name: Rendered configs match data/addressing.yml
       ansible.builtin.command: python3 scripts/render.py --check
@@ -47,7 +46,7 @@
       loop: "{{ edges }}"
       register: bgp
       changed_when: false
-      until: (bgp.stdout | from_json).peers[isp_peer[item]].state == "Established"
+      until: (bgp.stdout | from_json).peers.values() | map(attribute='state') | select('ne', 'Established') | list | length == 0
       retries: 15
       delay: 2
 

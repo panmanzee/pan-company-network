@@ -4,6 +4,7 @@ set -e
 sysctl -w net.ipv4.ip_forward=1
 ip route del default dev eth0 2>/dev/null || true      # mgmt default would beat the BGP default
 ip addr replace 192.0.2.2/30 dev eth1
+ip addr replace 192.0.2.14/30 dev eth3
 ip addr replace 198.51.100.1/32 dev lo                  # public NAT / VPN endpoint address
 ip link set eth2 up
 ip link add link eth2 name eth2.10 type vlan id 10 2>/dev/null || true
@@ -28,7 +29,7 @@ wg set wg0 listen-port 51820 private-key /keys/hq-edge.key \
   allowed-ips 10.255.0.0/30,10.20.0.0/16,224.0.0.5/32 persistent-keepalive 10
 ip addr replace 10.255.0.1/30 dev wg0
 ip link set wg0 mtu 1420 up
-# reach the peer's public endpoint from our public address (so the ISP can route the reply)
-ip route replace 198.51.100.16/28 via 192.0.2.1 dev eth1 src 198.51.100.1
+# FRR started before the public address existed: re-attach the SET-SRC route-map so the BGP default gets src 198.51.100.1
+vtysh -c 'conf t' -c 'no ip protocol bgp route-map SET-SRC' -c 'ip protocol bgp route-map SET-SRC'
 nft -f /etc/nftables.nft
 dnsmasq --conf-file=/etc/dnsmasq.conf

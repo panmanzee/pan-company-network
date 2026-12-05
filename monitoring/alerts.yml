@@ -1,0 +1,33 @@
+groups:
+  - name: network
+    rules:
+      - alert: BGPSessionDown
+        expr: lab_bgp_peer_up == 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.node }}: BGP session to {{ $labels.peer }} ({{ $labels.description }}) is down"
+      - alert: OSPFNeighborDown
+        expr: lab_ospf_neighbors_full{job="edge"} == 0
+        for: 15s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.node }}: no OSPF neighbor in Full state (site tunnel down?)"
+      - alert: TunnelHandshakeStale
+        expr: lab_wireguard_handshake_age_seconds > 300
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.node }}: WireGuard handshake older than 5 minutes"
+      - alert: InterfaceDown
+        expr: lab_interface_up == 0
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.node }}: interface {{ $labels.interface }} is down"
+      - alert: ExporterDown
+        expr: up == 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.node }}: exporter not answering"

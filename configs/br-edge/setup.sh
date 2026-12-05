@@ -22,7 +22,7 @@ wg set wg0 listen-port 51820 private-key /keys/br-edge.key \
   allowed-ips 10.255.0.0/30,10.10.0.0/16,224.0.0.5/32 persistent-keepalive 10
 ip addr replace 10.255.0.2/30 dev wg0
 ip link set wg0 mtu 1420 up
-# reach the peer's public endpoint from our public address (so the ISP can route the reply)
-ip route replace 198.51.100.0/28 via 192.0.2.5 dev eth1 src 198.51.100.17
+# FRR started before the public address existed: re-attach the SET-SRC route-map so the BGP default gets src 198.51.100.17
+vtysh -c 'conf t' -c 'no ip protocol bgp route-map SET-SRC' -c 'ip protocol bgp route-map SET-SRC'
 nft -f /etc/nftables.nft
 dnsmasq --conf-file=/etc/dnsmasq.conf
