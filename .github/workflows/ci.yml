@@ -1,18 +1,20 @@
 name: ci
 # No lab in CI: these checks run on the source of truth and the rendered configs.
-# The live-lab tests (tests/test_lab.py) skip themselves here and run on the lab host.
+# The live-lab tests (tests/test_lab.py) skip themselves here and run on the lab host with LAB_REQUIRED=1.
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with: {python-version: "3.12"}
-      - name: Install tools
+      - name: Install tools (pinned)
         run: |
-          pip install pyyaml jinja2 pytest yamllint ansible-core
-          ansible-galaxy collection install community.docker
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r ansible/requirements.yml
       - name: Addressing has no overlaps / stray IPs
         run: python3 scripts/check_addressing.py
       - name: Rendered configs are up to date with data/addressing.yml
@@ -23,15 +25,22 @@ jobs:
           data lab/company.clab.yml ansible monitoring .github
       - name: Shell lint
         run: shellcheck -S error scripts/*.sh configs/*/*.sh monitoring/*.sh
-      - name: Prometheus config and alert rules (promtool)
+      - name: Prometheus and Alertmanager config (promtool, amtool; checksums verified)
         run: |
-          curl -sL https://github.com/prometheus/prometheus/releases/download/v2.55.1/prometheus-2.55.1.linux-amd64.tar.gz | tar xz
-          P=prometheus-2.55.1.linux-amd64/promtool
+          set -euo pipefail
+          fetch() {  # name version sha256
+            curl -fsSL -o "$1.tgz" "https://github.com/prometheus/$1/releases/download/v$2/$1-$2.linux-amd64.tar.gz"
+            echo "$3  $1.tgz" | sha256sum -c -
+            tar xzf "$1.tgz"
+          }
+          fetch prometheus 2.55.1 19700bdd42ec31ee162e4079ebda4cd0a44432df4daa637141bdbea4b1cd8927
+          fetch alertmanager 0.27.0 23c3f5a3c73de91dbaec419f3c492bef636deb02680808e5d842e6553aa16074
           cd monitoring
-          ../$P check config prometheus.yml
-          ../$P check rules alerts.yml
-          ../$P test rules alerts.test.yml
+          ../prometheus-2.55.1.linux-amd64/promtool check config prometheus.yml
+          ../prometheus-2.55.1.linux-amd64/promtool check rules alerts.yml
+          ../prometheus-2.55.1.linux-amd64/promtool test rules alerts.test.yml
+          ../alertmanager-0.27.0.linux-amd64/amtool check-config alertmanager.yml
       - name: Ansible syntax
-        run: ansible-playbook --syntax-check ansible/site.yml
+        run: ansible-playbook -i ansible/inventory.yml --syntax-check ansible/site.yml
       - name: Unit tests (lab tests skip without a running lab)
         run: pytest -v tests
