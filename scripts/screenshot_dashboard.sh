@@ -2,7 +2,7 @@
 # Grafana has no image renderer: take the dashboard screenshot with a headless Chromium (lab host, lab running).
 # Uses the Chromium that Playwright downloaded (override with CHROME=/path/to/chrome-headless-shell).
 set -eu
-CHROME=${CHROME:-$(ls ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | head -1)}
+CHROME=${CHROME:-$(find ~/.cache/ms-playwright -type f -path '*/chrome-headless-shell-linux64/chrome-headless-shell' | sort | head -1)}
 mkdir -p docs/img
 "$CHROME" --no-sandbox --disable-gpu --hide-scrollbars --window-size=1500,800 --virtual-time-budget=20000 \
   --screenshot="$PWD/docs/img/grafana-dashboard.png" \

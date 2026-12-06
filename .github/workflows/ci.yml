@@ -24,7 +24,7 @@ jobs:
           yamllint -d '{extends: relaxed, rules: {line-length: disable, commas: disable, colons: disable}}'
           data lab/company.clab.yml ansible monitoring .github
       - name: Shell lint
-        run: shellcheck -S error scripts/*.sh configs/*/*.sh monitoring/*.sh
+        run: shellcheck scripts/*.sh configs/*/*.sh monitoring/*.sh
       - name: Prometheus and Alertmanager config (promtool, amtool; checksums verified)
         run: |
           set -euo pipefail

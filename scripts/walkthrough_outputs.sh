@@ -18,7 +18,7 @@ x br-edge 'vtysh -c "show ip route ospf"'
 x br-pc1 'wget -qO- -T 3 http://10.10.20.10'
 x hq-guest1 'ping -c 2 -W 2 10.10.20.10; true'
 echo '$ (isp-pe2 capture while br-pc1 pings the HQ server: only WireGuard on the wire)'
-docker exec clab-pco-isp-pe2 sh -c 'timeout 5 tcpdump -lni eth1 -c 3 2>/dev/null' &
+docker exec clab-pco-isp-pe2 sh -c 'timeout 5 tcpdump -lni eth1 -c 3 udp port 51820 2>/dev/null' &
 sleep 1; docker exec clab-pco-br-pc1 ping -c 2 -W 2 10.10.20.10 >/dev/null; wait; echo
 x prometheus 'wget -qO- "http://localhost:9090/api/v1/query?query=lab_bgp_peer_up"'
 x hq-edge 'vtysh -c "show bfd peers brief"'

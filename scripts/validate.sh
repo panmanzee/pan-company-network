@@ -9,6 +9,11 @@ echo '$ ./scripts/lab.sh up  (fresh deploy, then wait 40 s for BGP/BFD/OSPF/Wire
 ./scripts/lab.sh down >/dev/null 2>&1 || true
 ./scripts/lab.sh up
 sleep 40
+# the tests must run with the pytest version pinned in requirements.txt (use the virtualenv), not whatever the OS ships
+want=$(sed -n 's/^pytest==//p' requirements.txt)
+have=$(python3 -m pytest --version 2>&1 | awk '{print $2}')
+[ "$want" = "$have" ] || { echo "FAIL: pytest $have is installed, requirements.txt pins $want (activate the virtualenv)"; exit 1; }
+echo "pytest $have (pinned in requirements.txt)"
 echo '$ python3 -m pytest -v -rs tests/'
 python3 -m pytest -v -rs tests/ 2>&1 | sed "s#$PWD#<repo>#g" | tee /tmp/pytest-out.txt
 if grep -qi ' skipped' /tmp/pytest-out.txt; then echo "FAIL: tests were skipped"; exit 1; fi
