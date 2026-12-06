@@ -29,7 +29,7 @@ topology:
         - ip addr add 192.0.2.13/30 dev eth3
         - sh /start-exporter.sh
     internet:
-      image: busybox:1.36
+      image: busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
       binds: [../configs/internet/start.sh:/start.sh]
       exec:
         - ip addr add 203.0.113.10/24 dev eth1
@@ -37,12 +37,12 @@ topology:
         - sh /start.sh
     # ---- monitoring: out-of-band on the management network only ----
     prometheus:
-      image: prom/prometheus:v2.55.1
+      image: prom/prometheus:v2.55.1@sha256:2659f4c2ebb718e7695cb9b25ffa7d6be64db013daba13e05c875451cf51b0d3
       binds: [../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml, ../monitoring/alerts.yml:/etc/prometheus/alerts.yml]
       cmd: --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=2h
       ports: ["127.0.0.1:9090:9090"]
     alertmanager:
-      image: prom/alertmanager:v0.27.0
+      image: prom/alertmanager:v0.27.0@sha256:e13b6ed5cb929eeaee733479dce55e10eb3bc2e9c4586c705a4e8da41e5eacf5
       binds: [../monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml]
       cmd: --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
       ports: ["127.0.0.1:9093:9093"]
@@ -51,50 +51,57 @@ topology:
       binds: [../monitoring/webhook.py:/webhook.py]
       entrypoint: python3 /webhook.py
     grafana:
-      image: grafana/grafana:11.3.0
+      image: grafana/grafana:11.3.0@sha256:a0f881232a6fb71a0554a47d0fe2203b6888fe77f4cefb7ea62bed7eb54e13c3
       env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:=lab}"}
       binds: [../monitoring/grafana/provisioning:/etc/grafana/provisioning, ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards]
       ports: ["127.0.0.1:3000:3000"]
     # ---- HQ (AS65010) ----
     hq-edge:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/hq-edge/frr.conf:/etc/frr/frr.conf, ../configs/hq-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/hq-edge/nftables.nft:/etc/nftables.nft, ../configs/hq-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/hq-edge/setup.sh:/setup.sh, keys/hq-edge.key:/keys/hq-edge.key:ro, keys/br-edge.pub:/keys/br-edge.pub:ro, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/hq-edge/frr.conf:/etc/frr/frr.conf, ../configs/hq-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/hq-edge/nftables.nft:/etc/nftables.nft, ../configs/hq-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/hq-edge/dnsmasq-guest.conf:/etc/dnsmasq-guest.conf, ../configs/hq-edge/setup.sh:/setup.sh, keys/hq-edge.key:/keys/hq-edge.key:ro, keys/br-edge.pub:/keys/br-edge.pub:ro, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
       exec: [sh /setup.sh, sh /start-exporter.sh]
     hq-sw:
       image: pan-frr:10.7.1
       binds: [../configs/hq-sw/setup.sh:/setup.sh]
       exec: [sh /setup.sh]
     hq-pc1:
-      image: alpine:3.20
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
       binds: [../configs/hosts/dhcp.sh:/dhcp.sh]
       exec: [sh /dhcp.sh]
     hq-pc2:
-      image: alpine:3.20
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
       binds: [../configs/hosts/dhcp.sh:/dhcp.sh]
       exec: [sh /dhcp.sh]
     hq-guest1:
-      image: alpine:3.20
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
       binds: [../configs/hosts/dhcp.sh:/dhcp.sh]
       exec: [sh /dhcp.sh]
+    hq-mgmt1:     # admin workstation in the management VLAN 99 (static address, no DHCP there)
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+      exec:
+        - ip link set eth0 down
+        - ip addr add 10.10.99.10/24 dev eth1
+        - ip link set eth1 up
+        - ip route add default via 10.10.99.1
     hq-srv:
-      image: busybox:1.36
+      image: busybox:1.36@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
       binds: [../configs/hq-srv/start.sh:/start.sh]
       exec: [sh /start.sh]
     # ---- Branch (AS65010) ----
     br-edge:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/br-edge/frr.conf:/etc/frr/frr.conf, ../configs/br-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/br-edge/nftables.nft:/etc/nftables.nft, ../configs/br-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/br-edge/setup.sh:/setup.sh, keys/br-edge.key:/keys/br-edge.key:ro, keys/hq-edge.pub:/keys/hq-edge.pub:ro, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/br-edge/frr.conf:/etc/frr/frr.conf, ../configs/br-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/br-edge/nftables.nft:/etc/nftables.nft, ../configs/br-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/br-edge/dnsmasq-guest.conf:/etc/dnsmasq-guest.conf, ../configs/br-edge/setup.sh:/setup.sh, keys/br-edge.key:/keys/br-edge.key:ro, keys/hq-edge.pub:/keys/hq-edge.pub:ro, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
       exec: [sh /setup.sh, sh /start-exporter.sh]
     br-sw:
       image: pan-frr:10.7.1
       binds: [../configs/br-sw/setup.sh:/setup.sh]
       exec: [sh /setup.sh]
     br-pc1:
-      image: alpine:3.20
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
       binds: [../configs/hosts/dhcp.sh:/dhcp.sh]
       exec: [sh /dhcp.sh]
     br-guest1:
-      image: alpine:3.20
+      image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
       binds: [../configs/hosts/dhcp.sh:/dhcp.sh]
       exec: [sh /dhcp.sh]
   links:
@@ -108,6 +115,7 @@ topology:
     - endpoints: ["hq-sw:eth3", "hq-srv:eth1"]
     - endpoints: ["hq-sw:eth4", "hq-guest1:eth1"]
     - endpoints: ["hq-sw:eth5", "hq-pc2:eth1"]
+    - endpoints: ["hq-sw:eth6", "hq-mgmt1:eth1"]
     - endpoints: ["br-edge:eth2", "br-sw:eth1"]
     - endpoints: ["br-sw:eth2", "br-pc1:eth1"]
     - endpoints: ["br-sw:eth3", "br-guest1:eth1"]

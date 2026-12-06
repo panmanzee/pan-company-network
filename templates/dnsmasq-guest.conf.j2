@@ -1,0 +1,18 @@
+# {{ name }} DHCP + DNS for the guest VLAN only, rendered from data/addressing.yml - do not edit by hand
+# Separate dnsmasq instance: it has no local records and no forwarding, so guests cannot resolve
+# the internal names of either site (they get NXDOMAIN for hq.lab / branch.lab).
+no-resolv
+no-hosts
+bind-dynamic
+except-interface=lo
+pid-file=/run/dnsmasq-guest.pid
+address=/hq.lab/
+address=/branch.lab/
+{% for id, v in vlans.items() %}
+{% if v.name == 'guest' %}
+interface=eth2.{{ id }}
+dhcp-range=set:v{{ id }},{{ v.net | host(100) }},{{ v.net | host(199) }},255.255.255.0,1h
+dhcp-option=tag:v{{ id }},option:router,{{ v.net | gw }}
+dhcp-option=tag:v{{ id }},option:dns-server,{{ v.net | gw }}
+{% endif %}
+{% endfor %}

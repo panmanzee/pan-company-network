@@ -177,19 +177,59 @@ def webhook_log():
     return sh("alert-webhook", "cat /tmp/alerts.jsonl 2>/dev/null; true")[1]
 
 def test_alertmanager_delivers_alert_to_webhook():
-    """Shut the backup BGP session: Prometheus fires BGPSessionDown, Alertmanager POSTs it to the webhook receiver."""
+    """Shut the backup BGP session: Prometheus fires BGPSessionDown, Alertmanager POSTs it to the webhook receiver.
+    The log is append-only, so only text written after this test started counts (a rerun must not pass on old lines)."""
     neigh = "vtysh -c 'conf t' -c 'router bgp 65010' -c '{}neighbor 192.0.2.13 shutdown'"
+    start = len(webhook_log())
+    new_log = lambda: webhook_log()[start:]
     try:
         sh("hq-edge", neigh.format(""))
-        assert wait(lambda: '"status": "firing", "alertname": "BGPSessionDown", "node": "hq-edge"' in webhook_log(), tries=30, delay=2)
+        assert wait(lambda: '"status": "firing", "alertname": "BGPSessionDown", "node": "hq-edge"' in new_log(), tries=30, delay=2)
     finally:
         sh("hq-edge", neigh.format("no "))
-    assert wait(lambda: '"status": "resolved", "alertname": "BGPSessionDown", "node": "hq-edge"' in webhook_log(), tries=40, delay=2)
+    assert wait(lambda: '"status": "resolved", "alertname": "BGPSessionDown", "node": "hq-edge"' in new_log(), tries=40, delay=2)
 
 def test_exporter_listens_on_mgmt_address_only():
     """The ISP exporter must not answer on its data-plane address (192.0.2.1) - only on the mgmt network."""
     assert sh("hq-edge", "wget -qO- -T 3 http://192.0.2.1:9100/metrics")[0] != 0
     assert sh("prometheus", "wget -qO- -T 3 http://clab-pco-isp-pe1:9100/metrics")[0] == 0
+
+# ---- guest isolation, WAN ICMP limit, management VLAN scope ----
+@pytest.mark.parametrize("host,dns,name", [("hq-guest1", "10.10.30.1", "srv.hq.lab"), ("hq-guest1", "10.10.30.1", "hq-edge.hq.lab"),
+                                           ("br-guest1", "10.20.30.1", "br-edge.branch.lab"), ("br-guest1", "10.20.30.1", "srv.hq.lab")])
+def test_guest_cannot_resolve_internal_names(host, dns, name):
+    """Guests get a DNS service of their own (second dnsmasq) that has no records for the internal domains."""
+    rc, out = sh(host, f"nslookup {name} {dns}")
+    answer = out.split("Name:")[-1] if "Name:" in out else ""
+    assert not re.search(r"Address:\s+10\.", answer), out
+    assert "NXDOMAIN" in out or "can't find" in out, out
+
+def test_guest_dns_instance_is_separate_from_the_internal_one():
+    assert sh("hq-edge", "kill -0 $(cat /run/dnsmasq.pid) && kill -0 $(cat /run/dnsmasq-guest.pid)")[0] == 0
+    assert "10.10.20.10" in sh("hq-pc1", "nslookup srv.hq.lab 10.10.10.1")[1]       # control: users still resolve
+
+def test_wan_icmp_is_rate_limited_but_works():
+    assert ping("isp-pe1", "192.0.2.2", count=2)                                     # ordinary ping from the ISP is accepted
+    out = sh("isp-pe1", "ping -q -c 200 -i 0.005 -W 1 192.0.2.2; true", timeout=60)[1]
+    m = re.search(r"(\d+) received", out)
+    assert m, out
+    assert 0 < int(m.group(1)) < 150, f"a 200-packet burst must be partly dropped by the limit: {out}"
+
+def mgmt_ping(dst):
+    return ping("hq-mgmt1", dst, count=1)
+
+def test_mgmt_vlan_reaches_servers_and_internet():
+    assert mgmt_ping("10.10.20.10")
+    assert "hq-srv-ok" in sh("hq-mgmt1", "wget -qO- -T 3 http://10.10.20.10:80")[1]
+    assert mgmt_ping("203.0.113.10")
+
+def test_mgmt_vlan_is_not_allowed_everywhere():
+    prom_ip = sh("prometheus", "hostname -i")[1].split()[0]
+    assert ping("hq-edge", prom_ip, count=1)                                         # control: the address answers from the edge
+    assert not mgmt_ping(prom_ip), "mgmt VLAN must not be forwarded into the containerlab management network"
+    rc, secs, out = fetch("hq-mgmt1", "http://10.10.20.10:8080")                     # a port that is not in mgmt_to_servers
+    assert rc != 0 and "hq-srv-ok" not in out and secs >= 2.5
+    assert not mgmt_ping(lease("hq-pc1"))                                            # other VLANs are not reachable either
 
 # ---- dual ISP failover (keep last: it takes the primary link down and puts it back) ----
 def default_via(node="hq-edge"):

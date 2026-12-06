@@ -47,7 +47,8 @@ for site in ("hq", "branch"):
     c = site_ctx(site)
     n = c["name"]
     jobs += [(f"{n}/frr.conf", "edge-frr.conf.j2", c), (f"{n}/setup.sh", "edge-setup.sh.j2", c),
-             (f"{n}/nftables.nft", "edge-nftables.nft.j2", c), (f"{n}/dnsmasq.conf", "dnsmasq.conf.j2", c)]
+             (f"{n}/nftables.nft", "edge-nftables.nft.j2", c), (f"{n}/dnsmasq.conf", "dnsmasq.conf.j2", c),
+             (f"{n}/dnsmasq-guest.conf", "dnsmasq-guest.conf.j2", c)]
     sw = "hq-sw" if site == "hq" else "br-sw"
     jobs.append((f"{sw}/setup.sh", "switch-setup.sh.j2", dict(c, ports=data["access_ports"][site])))
 

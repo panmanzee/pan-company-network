@@ -7,10 +7,13 @@ table inet filter {
   set internal { type ipv4_addr; flags interval; elements = { 10.0.0.0/8 } }
   chain input {
     type filter hook input priority 0; policy drop;
+    # echo requests from the ISP side are limited BEFORE the conntrack rule (an established ping flow would skip the limit)
+    iifname $WAN icmp type echo-request limit rate 10/second burst 20 packets accept
+    iifname $WAN icmp type echo-request counter drop comment "wan ping over the limit"
     ct state established,related accept
     iifname "lo" accept
     iifname "eth0" accept                       # containerlab mgmt
-    ip protocol icmp accept
+    iifname != $WAN ip protocol icmp accept
     iifname $WAN ip saddr $ISP_PEERS tcp dport 179 accept    # BGP, only from the ISP routers
     iifname $WAN ip saddr $ISP_PEERS udp dport 3784 accept   # BFD, only from the ISP routers
     iifname $WAN ip saddr 198.51.100.17 udp dport 51820 accept   # WireGuard, only from the other site
@@ -42,8 +45,12 @@ table inet filter {
     # voip: internet only
     iifname "eth2.40" oifname $WAN accept
     iifname "eth2.40" counter drop comment "voip: everything else"
-    # management: may reach everything
-    iifname "eth2.99" accept
+    # management: the servers (admin ports only) and the internet - not the containerlab management network, not the other VLANs
+    iifname "eth2.99" oifname "eth2.20" icmp type echo-request accept
+    iifname "eth2.99" oifname "eth2.20" tcp dport { 22, 53, 80, 443 } accept
+    iifname "eth2.99" oifname "eth2.20" udp dport { 53 } accept
+    iifname "eth2.99" oifname $WAN accept
+    iifname "eth2.99" counter drop comment "mgmt: everything else"
     # traffic from the other site's users over the tunnel: only the same service ports to the servers
     iifname $VPN ip saddr 10.20.10.0/24 oifname "eth2.20" icmp type echo-request accept
     iifname $VPN ip saddr 10.20.10.0/24 oifname "eth2.20" tcp dport { 53, 80, 443 } accept

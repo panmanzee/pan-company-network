@@ -24,7 +24,7 @@ sites:
       30: {name: guest, net: 10.20.30.0/24}
       99: {name: mgmt,  net: 10.20.99.0/24}
 access_ports:     # access switch port -> VLAN (eth1 is always the trunk to the edge)
-  hq:     {eth2: 10, eth3: 20, eth4: 30, eth5: 10}
+  hq:     {eth2: 10, eth3: 20, eth4: 30, eth5: 10, eth6: 99}
   branch: {eth2: 10, eth3: 30}
 uplinks:          # edge uplinks in priority order: first = primary (local-pref 200), others = backup (AS-path prepend)
   hq:     [{link: hq_isp, iface: eth1}, {link: hq_isp2, iface: eth3}]
@@ -32,3 +32,4 @@ uplinks:          # edge uplinks in priority order: first = primary (local-pref 
 policy:           # firewall: what may cross from users to the servers VLAN, and from servers to the internet
   users_to_servers: {tcp: [53, 80, 443], udp: [53]}
   servers_to_internet: {tcp: [80, 443], udp: [53, 123]}
+  mgmt_to_servers: {tcp: [22, 53, 80, 443], udp: [53]}   # admin VLAN: these ports on the servers + the internet, nothing else

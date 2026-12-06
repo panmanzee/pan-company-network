@@ -25,4 +25,5 @@ ip link set wg0 mtu 1420 up
 vtysh -c 'conf t' -c 'no ip protocol bgp route-map SET-SRC' -c 'ip protocol bgp route-map SET-SRC'
 nft -f /etc/nftables.nft
 dnsmasq --conf-file=/etc/dnsmasq.conf
-md5sum < /etc/dnsmasq.conf > /run/dnsmasq.conf.md5   # lets ansible restart dnsmasq only when its config changes
+dnsmasq --conf-file=/etc/dnsmasq-guest.conf
+cat /etc/dnsmasq.conf /etc/dnsmasq-guest.conf | md5sum > /run/dnsmasq.conf.md5   # lets ansible restart dnsmasq only when its config changes

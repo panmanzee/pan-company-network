@@ -12,6 +12,11 @@ Control-plane access is narrow: BGP and BFD only from the ISP routers' addresses
 site's public address, DNS over the tunnel only from the other edge. Traffic from the tunnel to the servers VLAN is
 matched on the other site's users subnet. Rules that end in `drop` carry counters.
 
+Three limits were added after review: ICMP from the ISP side is rate-limited (10/s, burst 20) so the edge cannot be
+used as a ping sink; the management VLAN may reach only the servers (admin ports, `mgmt_to_servers` in the data) and
+the internet, never the containerlab management network or the other VLANs; and the guest VLAN is served by a second
+dnsmasq with no internal records, so guests cannot learn internal names (`srv.hq.lab` answers NXDOMAIN there).
+
 ## Consequences
 - `nft -f` replaces the whole ruleset atomically, so Ansible re-applies it without a gap.
 - Counters make drops measurable; a test generates blocked traffic and checks the counter increases.

@@ -2,13 +2,17 @@
 # No upstream resolver: the lab has no recursive DNS. Names of this site are answered here,
 # names of the other site are forwarded to its edge router over the tunnel.
 no-resolv
+# A second dnsmasq (dnsmasq-guest.conf) serves the guest VLAN, so guests never see the internal names above.
+bind-dynamic
+except-interface=lo
+pid-file=/run/dnsmasq.pid
 domain={{ site }}.lab
 local=/{{ site }}.lab/
 expand-hosts
 server=/{{ other_site }}.lab/{{ tun_peer.ip }}
 interface=wg0
 {% for id, v in vlans.items() %}
-{% if v.name in ('users', 'guest', 'voip') %}
+{% if v.name in ('users', 'voip') %}
 interface=eth2.{{ id }}
 dhcp-range=set:v{{ id }},{{ v.net | host(100) }},{{ v.net | host(199) }},255.255.255.0,1h
 dhcp-option=tag:v{{ id }},option:router,{{ v.net | gw }}

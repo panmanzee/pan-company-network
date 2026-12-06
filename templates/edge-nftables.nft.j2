@@ -7,10 +7,13 @@ table inet filter {
   set internal { type ipv4_addr; flags interval; elements = { 10.0.0.0/8 } }
   chain input {
     type filter hook input priority 0; policy drop;
+    # echo requests from the ISP side are limited BEFORE the conntrack rule (an established ping flow would skip the limit)
+    iifname $WAN icmp type echo-request limit rate 10/second burst 20 packets accept
+    iifname $WAN icmp type echo-request counter drop comment "wan ping over the limit"
     ct state established,related accept
     iifname "lo" accept
     iifname "eth0" accept                       # containerlab mgmt
-    ip protocol icmp accept
+    iifname != $WAN ip protocol icmp accept
     iifname $WAN ip saddr $ISP_PEERS tcp dport 179 accept    # BGP, only from the ISP routers
     iifname $WAN ip saddr $ISP_PEERS udp dport 3784 accept   # BFD, only from the ISP routers
     iifname $WAN ip saddr {{ other_pub_ip }} udp dport 51820 accept   # WireGuard, only from the other site
@@ -27,6 +30,7 @@ table inet filter {
     ct state invalid drop
 {% set up = policy.users_to_servers %}
 {% set sv = policy.servers_to_internet %}
+{% set mg = policy.mgmt_to_servers %}
 {% for id, v in vlans.items() %}
 {% if v.name == 'users' %}
     # users: internet, plus only the listed service ports (and ping) to the servers
@@ -53,8 +57,14 @@ table inet filter {
     iifname "eth2.{{ id }}" ip daddr @internal counter drop
     iifname "eth2.{{ id }}" oifname $WAN accept
 {% elif v.name == 'mgmt' %}
-    # management: may reach everything
-    iifname "eth2.{{ id }}" accept
+    # management: the servers (admin ports only) and the internet - not the containerlab management network, not the other VLANs
+{% if srv_id %}
+    iifname "eth2.{{ id }}" oifname "eth2.{{ srv_id }}" icmp type echo-request accept
+    iifname "eth2.{{ id }}" oifname "eth2.{{ srv_id }}" tcp dport { {{ mg.tcp | join(', ') }} } accept
+    iifname "eth2.{{ id }}" oifname "eth2.{{ srv_id }}" udp dport { {{ mg.udp | join(', ') }} } accept
+{% endif %}
+    iifname "eth2.{{ id }}" oifname $WAN accept
+    iifname "eth2.{{ id }}" counter drop comment "mgmt: everything else"
 {% else %}
     # {{ v.name }}: internet only
     iifname "eth2.{{ id }}" oifname $WAN accept

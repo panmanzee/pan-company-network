@@ -23,3 +23,6 @@ bridge vlan add dev eth4 vid 30 pvid untagged
 ip link set eth5 master br0 && ip link set eth5 up
 bridge vlan del dev eth5 vid 1 2>/dev/null || true
 bridge vlan add dev eth5 vid 10 pvid untagged
+ip link set eth6 master br0 && ip link set eth6 up
+bridge vlan del dev eth6 vid 1 2>/dev/null || true
+bridge vlan add dev eth6 vid 99 pvid untagged
