@@ -30,3 +30,9 @@ def test_prometheus_scrapes_every_router():
     cfg = yaml.safe_load((M / "prometheus.yml").read_text())
     targets = {t for j in cfg["scrape_configs"] for s in j["static_configs"] for t in s["targets"]}
     assert targets == {f"clab-pco-{n}:9100" for n in ("isp-pe1", "isp-pe2", "hq-edge", "br-edge")}
+
+def test_prometheus_sends_alerts_to_the_alertmanager_that_posts_to_the_webhook():
+    cfg = yaml.safe_load((M / "prometheus.yml").read_text())
+    assert cfg["alerting"]["alertmanagers"][0]["static_configs"][0]["targets"] == ["clab-pco-alertmanager:9093"]
+    am = yaml.safe_load((M / "alertmanager.yml").read_text())
+    assert am["receivers"][0]["webhook_configs"][0]["url"] == "http://clab-pco-alert-webhook:8080/alert"
