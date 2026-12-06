@@ -36,3 +36,10 @@ def test_prometheus_sends_alerts_to_the_alertmanager_that_posts_to_the_webhook()
     assert cfg["alerting"]["alertmanagers"][0]["static_configs"][0]["targets"] == ["clab-pco-alertmanager:9093"]
     am = yaml.safe_load((M / "alertmanager.yml").read_text())
     assert am["receivers"][0]["webhook_configs"][0]["url"] == "http://clab-pco-alert-webhook:8080/alert"
+
+def test_dashboard_has_a_bfd_panel_and_every_alert_has_a_promtool_case():
+    dash = json.loads((M / "grafana/dashboards/lab.json").read_text())
+    assert any("lab_bfd_peer_up" in t["expr"] for p in dash["panels"] for t in p["targets"])
+    tested = {c["alertname"] for g in yaml.safe_load((M / "alerts.test.yml").read_text())["tests"] for c in g["alert_rule_test"]}
+    defined = {r["alert"] for g in yaml.safe_load((M / "alerts.yml").read_text())["groups"] for r in g["rules"]}
+    assert defined <= tested, f"alerts without a promtool unit test: {sorted(defined - tested)}"

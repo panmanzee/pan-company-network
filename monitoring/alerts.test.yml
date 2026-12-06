@@ -68,3 +68,19 @@ tests:
           - exp_labels: {severity: critical, node: hq-edge, peer: 192.0.2.1}
             exp_annotations:
               summary: "hq-edge: BFD session to 192.0.2.1 is down (link health lost, BGP is torn down)"
+  - interval: 5s
+    input_series:
+      - series: 'up{job="edge",instance="clab-pco-hq-edge:9100",node="hq-edge"}'
+        values: "1x4 0x10"
+      - series: 'up{job="edge",instance="clab-pco-br-edge:9100",node="br-edge"}'
+        values: "1x14"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: ExporterDown
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: ExporterDown
+        exp_alerts:
+          - exp_labels: {severity: warning, job: edge, instance: "clab-pco-hq-edge:9100", node: hq-edge}
+            exp_annotations:
+              summary: "hq-edge: exporter not answering"
