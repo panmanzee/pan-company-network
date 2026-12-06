@@ -1,0 +1,15 @@
+# Lab inventory: every device is a container, reached with the community.docker.docker connection
+# plugin (it runs `docker exec`), so no SSH and no per-task container names are needed.
+all:
+  vars:
+    ansible_connection: community.docker.docker
+    ansible_python_interpreter: /usr/bin/python3
+  children:
+    edges:
+      hosts:
+        clab-pco-hq-edge:
+        clab-pco-br-edge:
+    switches:
+      hosts:
+        clab-pco-hq-sw:
+        clab-pco-br-sw:
