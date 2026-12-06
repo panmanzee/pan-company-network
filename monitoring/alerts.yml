@@ -7,6 +7,12 @@ groups:
         labels: {severity: critical}
         annotations:
           summary: "{{ $labels.node }}: BGP session to {{ $labels.peer }} ({{ $labels.description }}) is down"
+      - alert: BFDSessionDown
+        expr: lab_bfd_peer_up == 0
+        for: 5s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.node }}: BFD session to {{ $labels.peer }} is down (link health lost, BGP is torn down)"
       - alert: OSPFNeighborDown
         expr: lab_ospf_neighbors_full{job="edge"} == 0
         for: 15s

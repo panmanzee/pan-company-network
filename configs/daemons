@@ -10,3 +10,5 @@ zebra_options="  -A 127.0.0.1 -s 90000000"
 bgpd_options="   -A 127.0.0.1"
 ospfd_options="  -A 127.0.0.1"
 staticd_options="-A 127.0.0.1"
+bfdd=yes
+bfdd_options="   -A 127.0.0.1"

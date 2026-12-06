@@ -1,0 +1,13 @@
+# Alertmanager: every alert goes to the in-lab webhook receiver (monitoring/webhook.py).
+# To send to a real chat, see monitoring/alertmanager.discord.example.yml and docs/LEARN.md.
+route:
+  receiver: lab-webhook
+  group_by: [alertname, node]
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 1h
+receivers:
+  - name: lab-webhook
+    webhook_configs:
+      - url: http://clab-pco-alert-webhook:8080/alert
+        send_resolved: true

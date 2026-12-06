@@ -25,16 +25,27 @@ route-map SET-SRC permit 10
  set src {{ pub_ip }}
 ip protocol bgp route-map SET-SRC
 !
+bfd
+ profile lab
+  detect-multiplier 3
+  receive-interval 300
+  transmit-interval 300
+ exit
+exit
+!
 router bgp {{ d.asn.company }}
  bgp router-id {{ me.ip }}
 {% for u in ups %}
  neighbor {{ u.isp.ip }} remote-as {{ d.asn.isp }}
  neighbor {{ u.isp.ip }} description {{ u.isp.node }}
+ neighbor {{ u.isp.ip }} timers connect 5
+ neighbor {{ u.isp.ip }} bfd profile lab
 {% endfor %}
  !
  address-family ipv4 unicast
   network {{ pub }}
 {% for u in ups %}
+  neighbor {{ u.isp.ip }} maximum-prefix 5
   neighbor {{ u.isp.ip }} route-map FROM-ISP-{{ u.role | upper }} in
   neighbor {{ u.isp.ip }} route-map TO-ISP-{{ u.role | upper }} out
 {% endfor %}

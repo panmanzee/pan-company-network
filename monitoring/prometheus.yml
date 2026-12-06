@@ -1,6 +1,10 @@
 global:
   scrape_interval: 5s
   evaluation_interval: 5s
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["clab-pco-alertmanager:9093"]
 rule_files:
   - alerts.yml
 scrape_configs:

@@ -1,0 +1,15 @@
+# Example only (not used by the lab): send alerts to a Discord channel.
+# Discord accepts Slack-style payloads when "/slack" is appended to the webhook URL.
+# The URL is a secret: keep it in lab/secrets/discord_webhook_url (git-ignored, one line, no quotes),
+# mount that file into the container at /etc/alertmanager/secrets/discord_webhook_url, never commit it.
+# For Slack, use the Slack incoming-webhook URL itself (no "/slack" suffix).
+route:
+  receiver: chat
+  group_by: [alertname, node]
+receivers:
+  - name: chat
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/discord_webhook_url
+        send_resolved: true
+        title: '{{ .Status | toUpper }}: {{ .CommonLabels.alertname }}'
+        text: '{{ range .Alerts }}{{ .Annotations.summary }}{{ "\n" }}{{ end }}'
