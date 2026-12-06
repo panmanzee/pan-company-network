@@ -20,9 +20,30 @@ def test_edges_mount_only_their_own_wireguard_files():
         assert all(k.endswith(":ro") for k in keys)
 
 
-def test_no_hardcoded_grafana_password():
+def test_grafana_password_is_an_overridable_local_only_default():
+    """The default `lab` is deliberate: Grafana is published on 127.0.0.1 only (checked above). It must stay
+    overridable and must be the only password-like literal in the topology, so a new one cannot slip in unnoticed."""
     pw = nodes["grafana"]["env"]["GF_SECURITY_ADMIN_PASSWORD"]
-    assert pw.startswith("${GRAFANA_ADMIN_PASSWORD")
+    assert pw == "${GRAFANA_ADMIN_PASSWORD:=lab}"
+    assert all(p.startswith("127.0.0.1:") for p in nodes["grafana"]["ports"])
+    text = (ROOT / "lab/company.clab.yml").read_text()
+    literals = re.findall(r"(?i)\w*(?:password|passwd|secret|token)\w*\"?\s*[:=]\s*\"?([^\s\",]+)", text)
+    assert literals == ["${GRAFANA_ADMIN_PASSWORD:=lab}"], literals
+
+
+def test_every_image_is_pinned_by_digest():
+    for name, n in nodes.items():
+        if not n["image"].startswith("pan-frr:"):          # pan-frr is built locally from the pinned Dockerfile
+            assert re.search(r"@sha256:[0-9a-f]{64}$", n["image"]), f"{name}: {n['image']}"
+    assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", (ROOT / "images/frr/Dockerfile").read_text(), re.M)
+    for img in re.findall(r"(?:prom/\S+)", (ROOT / "scripts/promtool.sh").read_text()):
+        assert "@sha256:" in img, img
+
+
+def test_apk_packages_are_pinned():
+    dockerfile = (ROOT / "images/frr/Dockerfile").read_text()
+    pkgs = re.search(r"apk add --no-cache (.+?)\n(?!\s)", dockerfile.replace("\\\n", " "), re.S).group(1).split()
+    assert pkgs and all(re.fullmatch(r"[a-z0-9-]+=\S+", p) for p in pkgs), pkgs
 
 
 def test_exporter_does_not_bind_all_interfaces():
@@ -57,11 +78,40 @@ def test_branch_dns_forwards_hq_domain_and_no_unreachable_upstream():
     assert not re.search(r"^server=[0-9.]+$", conf, re.M)
 
 
+def test_wan_icmp_is_rate_limited_and_mgmt_vlan_is_scoped():
+    for node in ("hq-edge", "br-edge"):
+        rules = (ROOT / f"configs/{node}/nftables.nft").read_text()
+        assert re.search(r"iifname \$WAN icmp type echo-request limit rate \d+/second burst \d+ packets accept", rules)
+        assert not re.search(r"^\s*ip protocol icmp accept", rules, re.M)
+        assert rules.index("echo-request limit rate") < rules.index("ct state established,related accept")   # limit must come first
+        assert not re.search(r'^\s*iifname "eth2\.99" accept', rules, re.M), "mgmt VLAN must not be accepted unconditionally"
+        assert 'iifname "eth2.99" oifname $WAN accept' in rules
+        assert re.search(r'iifname "eth2\.99" counter drop comment "mgmt: everything else"', rules)
+    assert 'iifname "eth2.99" oifname "eth2.20" tcp dport { 22, 53, 80, 443 } accept' in (ROOT / "configs/hq-edge/nftables.nft").read_text()
+
+
+def test_guest_dns_has_no_internal_records_and_the_main_instance_skips_the_guest_vlan():
+    for node in ("hq-edge", "br-edge"):
+        guest = (ROOT / f"configs/{node}/dnsmasq-guest.conf").read_text()
+        main = (ROOT / f"configs/{node}/dnsmasq.conf").read_text()
+        assert "no-hosts" in guest and "no-resolv" in guest
+        assert not re.search(r"^(host-record|server|local|expand-hosts|domain)=?", guest, re.M)
+        assert "address=/hq.lab/" in guest and "address=/branch.lab/" in guest
+        assert "eth2.30" in guest and "eth2.30" not in main
+
+
 def test_no_private_keys_or_personal_paths_committed():
-    bad = re.compile(r"PRIVATE KEY|ghp_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|DESKTOP-[A-Z0-9]{7}")
-    for p in list((ROOT / "docs").rglob("*.md")) + list((ROOT / "docs/evidence").glob("*.txt")) + [ROOT / "README.md"]:
-        assert not bad.search(p.read_text()), p
-    for p in (ROOT / "docs/evidence").glob("*.txt"):
+    """Published files (docs, evidence, scripts, tests, workflows) carry no secrets, host names or local paths.
+    The host name and checkout path are read at run time, so nothing personal has to be written into this file."""
+    import socket
+    host = socket.gethostname()
+    personal = [re.escape(str(ROOT)), "/root/net/", "DESKTOP-[A-Z0-9]{7}"] + ([re.escape(host)] if len(host) >= 8 else [])
+    bad = re.compile(r"PRIVATE KEY|ghp_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|" + "|".join(personal))
+    published = (list((ROOT / "docs").rglob("*.md")) + list((ROOT / "docs/evidence").glob("*.txt")) + [ROOT / "README.md"]
+                 + list((ROOT / "scripts").glob("*")) + list((ROOT / "tests").glob("*.py")) + list((ROOT / ".github").rglob("*.yml")))
+    for p in published:
+        if p.name == "test_hygiene.py" or not p.is_file():
+            continue
         if os.environ.get("LAB_REQUIRED") == "1" and p.name == "lab-validation.txt":
             continue   # being written by the run that executes this test; scrubbed at the end (collect_evidence.sh)
-        assert "/root/net/" not in p.read_text(), p
+        assert not bad.search(p.read_text()), f"{p}: {bad.search(p.read_text()).group(0)}"

@@ -8,3 +8,4 @@ Short records of the main design choices: context, decision, consequences.
 4. [nftables for firewall and NAT](0004-nftables-firewall-and-nat.md)
 5. [Dual ISP with local-preference, prepend and BFD](0005-dual-isp-and-bfd.md)
 6. [Prometheus, Alertmanager and Grafana for monitoring](0006-monitoring-stack.md)
+7. [Pinned images and packages](0007-pinned-images.md)
