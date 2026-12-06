@@ -1,97 +1,79 @@
----
-status: in-progress
-date: 2026-11-30
-type: plan
-summary: Company Network v1 = HQ + Branch + simulated ISP, built with Containerlab, configured by Ansible, Git as source of truth.
----
-# Company Network (DevOps / IaC): design v1
+# Architecture
 
-> [!question] What I need from you (30-second version)
-> Read the decisions at the bottom. Say "go" to take every default, or "1.x 2.y go".
+Company network for an HQ, a branch and a simulated ISP, built and operated as code. This document describes
+the network as built. Individual decisions and their trade-offs are recorded in [docs/adr/](adr/).
 
-## Goal
-One resume project: a company with HQ + one branch, connected to a simulated ISP and to each other, built from code and configured by code. Topology first (steps 1-4), automation on top (steps 5-8). Everything lives in Git.
+## Goals
 
-## Not included (v1)
-Terraform, Arista cEOS, real hardware, IPv6, a second core switch, real VoIP (VLAN only).
+- One data file describes the network; every device config is generated from it.
+- Everything runs in Containerlab on one machine and is verified by automated tests.
+- Failures are detected quickly and are visible (metrics, alerts).
 
-## Sources
-- Told by Pan: HQ + branch, ISP = 2 FRR routers, edge = FRR + nftables NAT, core = SR Linux, access = Linux bridge, hosts = Alpine, servers = dnsmasq/Prometheus/Grafana, Ansible + Git + CI, "like a real job".
-- Verified: images pulled on the PC (FRR 10.7.1, SR Linux latest).
-- Assumed (mine): all addresses, ASNs, VLAN numbers below. They are lab choices, not facts about any real network.
-- Unverified until run: SR Linux RAM use in WSL, WireGuard module in the WSL kernel.
+Out of scope: real hardware, IPv6, a second core switch, Terraform, a VoIP endpoint (the VLAN exists).
 
-## Sites and devices
-ISP (AS 64500, FRR)
-- isp-pe1: customer link to HQ, link to isp-pe2, loopback 203.0.113.1/32
-- isp-pe2: customer link to Branch, link to isp-pe1
-- internet: Alpine web server 203.0.113.10 behind isp-pe1 ("the internet")
+## Components
 
-HQ (AS 65010)
-- hq-edge: FRR + nftables. eBGP to isp-pe1, NAT, firewall, OSPF inward, WireGuard to branch
-- hq-core: SR Linux. L3 gateway for all VLANs (IRBs), OSPF to hq-edge
-- hq-acc1, hq-acc2: Linux bridge, VLAN filtering, trunk to core, access ports to hosts
-- hq-srv: dnsmasq (DNS+DHCP), Prometheus, Grafana (server VLAN)
-- hosts: hq-pc1 (Users), hq-pc2 (Users), hq-guest1 (Guest), hq-phone1 (VoIP)
+| Site | Node | Role |
+|---|---|---|
+| ISP (AS64500) | `isp-pe1`, `isp-pe2`, `internet` | Two FRR routers (iBGP between them) and one web server standing in for the internet |
+| HQ (AS65010) | `hq-edge` | FRR (eBGP to both ISP routers, OSPF), nftables firewall + NAT, dnsmasq, WireGuard |
+| | `hq-sw` | Linux bridge with VLAN filtering (trunk + access ports) |
+| | `hq-pc1/2`, `hq-guest1`, `hq-srv` | Hosts; `hq-srv` is the web server in the servers VLAN |
+| Branch (AS65010) | `br-edge`, `br-sw`, `br-pc1`, `br-guest1` | Same roles, single uplink |
+| Monitoring | `prometheus`, `alertmanager`, `alert-webhook`, `grafana` | On the management network only |
 
-Branch (same AS 65010)
-- br-edge: FRR + nftables. eBGP to isp-pe2, NAT, firewall, router-on-a-stick for branch VLANs, WireGuard to HQ
-- br-sw: Linux bridge, VLAN filtering, trunk to br-edge
-- hosts: br-pc1 (Users), br-guest1 (Guest)
+## Addressing
 
-## Addressing plan (lab choices)
-Documentation ranges are used for "public" space so nothing collides with real internet.
-- ISP backbone isp-pe1 <-> isp-pe2: 192.0.2.8/30
-- HQ <-> ISP link: 192.0.2.0/30 (isp-pe1 .1, hq-edge .2)
-- Branch <-> ISP link: 192.0.2.4/30 (isp-pe2 .5, br-edge .6)
-- Internet sim: 203.0.113.0/24
-- HQ public block (NAT pool, announced by BGP): 198.51.100.0/28
-- Branch public block: 198.51.100.16/28
-- HQ LAN 10.10.0.0/16, Branch LAN 10.20.0.0/16
-- Tunnel hq-edge <-> br-edge: 10.255.0.0/30
-- Loopbacks (router IDs): 10.255.1.x/32 per device
+All values live in `data/addressing.yml` (documentation ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 for
+"public" space; 10.0.0.0/8 inside).
 
-VLANs
-- HQ: 10 Users 10.10.10.0/24, 20 Servers 10.10.20.0/24, 30 Guest 10.10.30.0/24, 40 VoIP 10.10.40.0/24, 99 Management 10.10.99.0/24
-- Branch: 10 Users 10.20.10.0/24, 30 Guest 10.20.30.0/24, 99 Management 10.20.99.0/24
+- Edge uplinks: `192.0.2.0/30` (hq-edge to isp-pe1, primary), `192.0.2.12/30` (hq-edge to isp-pe2, backup),
+  `192.0.2.4/30` (br-edge to isp-pe2), `192.0.2.8/30` (ISP backbone).
+- Public NAT/VPN blocks: HQ `198.51.100.0/28`, branch `198.51.100.16/28`.
+- Site LANs: HQ `10.10.0.0/16`, branch `10.20.0.0/16`. Tunnel: `10.255.0.0/30`.
+- VLANs (HQ): 10 users, 20 servers, 30 guest, 40 voip, 99 mgmt. Branch: 10 users, 30 guest, 99 mgmt.
 
-## Routing and policy
-- eBGP company (AS 65010, private ASN used for lab) to ISP (AS 64500); ISP sends default route, company announces its public /28.
-- OSPF area 0 inside each site and across the tunnel; edges inject the BGP default into OSPF.
-- NAT: masquerade Users/Servers behind the site public /28; Guest NAT too.
-- Firewall (nftables, default drop on forward): Users -> Servers allowed (DNS/DHCP/web), Guest -> internet only, Guest blocked from all 10.0.0.0/8, Management reachable only from Management, VoIP only to its own VLAN + internet.
-- Site-to-site: WireGuard tunnel between edges over the ISP. If the WSL kernel lacks it, fall back to GRE (decision recorded then).
-- Monitoring: Prometheus scrapes node exporters and FRR; Grafana dashboard for links, BGP and OSPF state.
+## Data plane
 
-## Build steps (each ends with commit + push)
-1. Repo skeleton + this design + addressing as data (YAML)
-2. ISP + HQ underlay: containerlab file, FRR configs, BGP up, HQ host pings internet
-3. HQ LAN: SR Linux core, access bridges, VLANs, DHCP/DNS, inter-VLAN routing, NAT
-4. Branch + tunnel: branch LAN, WireGuard, OSPF across sites, firewall rules
-5. Ansible: inventory from the YAML, roles (frr, srlinux, bridge, nftables), push all configs
-6. Validation: Python/pytest tests (BGP up, ping matrix, VLAN isolation, NAT, failover)
-7. CI: GitHub Actions (yamllint, ansible-lint, pytest unit tests; full lab runs on the PC)
-8. Monitoring + README with diagram, test evidence, and a break/fix drill
+- **Routing.** Each edge runs eBGP with the ISP: it announces only its own public block, and accepts only a default
+  route (prefix lists) with a maximum-prefix limit. HQ has two uplinks: primary by local-preference 200, backup
+  announced with AS-path prepend. BFD (300 ms x 3) is enabled on every ISP session. OSPF area 0 runs on the
+  WireGuard tunnel only and carries the site LANs. See ADR 1, 3, 5.
+- **VPN.** WireGuard between the edges' public addresses, accepted only from the expected peer address. See ADR 2.
+- **Switching.** VLAN-aware Linux bridges; the edge routes between VLANs (router-on-a-stick).
+- **NAT.** nftables SNAT of the site supernet to the site's public address, on every uplink.
+- **Firewall.** nftables, default drop on `input` and `forward`. Users reach servers only on ping, TCP 53/80/443 and
+  UDP 53 (ports are data in `policy:`); guests reach the internet only; servers cannot open connections to users; the
+  branch's users reach only the HQ servers, over the tunnel, on the same ports. BGP and BFD are accepted only from the
+  ISP routers' addresses. See ADR 4.
+- **DHCP/DNS.** dnsmasq on each edge. Each site answers its own domain (`hq.lab`, `branch.lab`) and forwards the other
+  site's domain to the other edge over the tunnel. The lab has no recursive resolver.
 
-## Real-job habits built in
-Design doc first, addressing as data, one change per commit, config drift check (Ansible --check --diff), tested before "done", runbook + rollback note per step, no secrets in Git.
+## Control and management plane
 
-## Cost and risk
-- No money. PC RAM is the risk: SR Linux is big; I will measure before adding nodes.
-- Heavy runs go to the PC via pcjob; the minipc only edits files.
+- **Configuration as code.** `scripts/render.py` renders `templates/` with `data/addressing.yml` into `configs/`
+  (committed; CI fails on drift). The ISP side is hand-written because it is not ours.
+- **Ansible.** `ansible/site.yml` over the `community.docker.docker` connection re-applies the switches' VLAN config and
+  the edges' firewall, FRR and dnsmasq config, and asserts BGP, BFD and OSPF health. Idempotent: a second run reports
+  `changed=0`.
+- **Secrets.** WireGuard keys are created once by `scripts/lab.sh` (mode 600, git-ignored); each edge mounts only its own
+  private key and the peer's public key. The Grafana admin password comes from `GRAFANA_ADMIN_PASSWORD`.
 
-## Decisions (defaults in bold)
-1. Core switch count: **one SR Linux (hq-core)**; two is realistic but doubles RAM.
-2. Site VPN: **WireGuard, GRE fallback**.
-3. Repo name: **pan-company-network** (needs a GitHub URL from you to push).
-4. Terraform: **left out of v1**.
-5. Guest VLAN at branch: **yes**.
+## Observability
 
-## Your notes
-Pan 2026-11-30: repo name pan-company-network; "go" with defaults for decisions 1,2,4,5 after explanation. PC (WSL) has 12 GB RAM, 12 cores; WireGuard is a kernel module there (CONFIG_WIREGUARD=m), still to be proven in step 4.
+An exporter on each router (listening on the management address only) publishes BGP, BFD, OSPF, interface and
+WireGuard state. Prometheus scrapes every 5 s and evaluates alert rules (unit-tested with promtool); firing alerts go
+to Alertmanager and then to a webhook receiver. Grafana shows a provisioned dashboard. Prometheus, Alertmanager and
+Grafana publish ports on `127.0.0.1` of the lab host only. See ADR 6.
 
-## Build notes (2026-12-04)
-- Core: SR Linux replaced by Linux bridges with VLAN filtering + router-on-a-stick on the edges (lighter, faster lab). DHCP/DNS (dnsmasq) moved to the edges.
-- WireGuard proven in the WSL kernel; GRE fallback not needed. OSPF area 0 runs over wg0 (point-to-point).
-- Configs rendered from data/addressing.yml (scripts/render.py); Ansible applies + verifies them on the running lab.
-- Not built yet: Prometheus/Grafana, BGP failover tests, VoIP host. Evidence: docs/evidence/.
+## Verification
+
+- Offline (CI): addressing checks, render drift, YAML and shell lint, promtool/amtool, Ansible syntax, unit tests.
+- Live (lab host, `LAB_REQUIRED=1`): `tests/test_lab.py`; a missing lab fails the run instead of skipping.
+- Drills with saved output in `docs/evidence/`: ISP failover, BFD on a silent failure, alert delivery, break/fix.
+
+## Known limits
+
+- Linux bridges instead of a vendor core switch; DHCP/DNS on the edges.
+- BGP sessions are not password-protected (TCP-MD5 needs secret handling inside static ISP configs).
+- Only HQ is dual-homed. The ISP is two routers.

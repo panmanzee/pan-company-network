@@ -1,14 +1,24 @@
 $ docker exec clab-pco-hq-pc1 ip -4 addr show eth1 | grep inet
-    inet 10.10.10.188/24 brd 10.10.10.255 scope global eth1
+    inet 10.10.10.113/24 brd 10.10.10.255 scope global eth1
 
 $ docker exec clab-pco-hq-pc1 ip route
-default via 10.10.10.1 dev eth1  metric 303 
-10.10.10.0/24 dev eth1 scope link  src 10.10.10.188 
-172.20.20.0/24 dev eth0 scope link  src 172.20.20.9 
+default via 10.10.10.1 dev eth1  metric 527 
+10.10.10.0/24 dev eth1 scope link  src 10.10.10.113 
+172.20.20.0/24 dev eth0 scope link  src 172.20.20.8 
 
 $ docker exec clab-pco-hq-pc1 nslookup srv.hq.lab 10.10.10.1
 Server:		10.10.10.1
 Address:	10.10.10.1:53
+
+Name:	srv.hq.lab
+Address: 10.10.20.10
+
+Non-authoritative answer:
+
+
+$ docker exec clab-pco-br-pc1 nslookup srv.hq.lab 10.20.10.1
+Server:		10.20.10.1
+Address:	10.20.10.1:53
 
 Name:	srv.hq.lab
 Address: 10.10.20.10
@@ -21,17 +31,17 @@ internet-ok
 
 $ docker exec clab-pco-hq-pc1 ping -c 3 203.0.113.10
 PING 203.0.113.10 (203.0.113.10): 56 data bytes
-64 bytes from 203.0.113.10: seq=0 ttl=62 time=0.108 ms
-64 bytes from 203.0.113.10: seq=1 ttl=62 time=0.134 ms
-64 bytes from 203.0.113.10: seq=2 ttl=62 time=0.122 ms
+64 bytes from 203.0.113.10: seq=0 ttl=62 time=0.131 ms
+64 bytes from 203.0.113.10: seq=1 ttl=62 time=0.201 ms
+64 bytes from 203.0.113.10: seq=2 ttl=62 time=0.145 ms
 
 --- 203.0.113.10 ping statistics ---
 3 packets transmitted, 3 packets received, 0% packet loss
-round-trip min/avg/max = 0.108/0.121/0.134 ms
+round-trip min/avg/max = 0.131/0.159/0.201 ms
 
 $ (isp-pe1 capture while hq-pc1 pings the internet)
-08:28:35.776691 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 153, seq 0, length 64
-08:28:35.776711 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 153, seq 0, length 64
+17:17:20.424362 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 212, seq 0, length 64
+17:17:20.424381 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 212, seq 0, length 64
 
 $ docker exec clab-pco-hq-edge nft list table ip nat
 table ip nat {
@@ -43,7 +53,7 @@ table ip nat {
 
 $ docker exec clab-pco-hq-edge ip -d link show eth2.10 | sed -n 1,3p
 3: eth2.10@eth2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
-    link/ether aa:c1:ab:1d:a3:ce brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 0 maxmtu 65535 
+    link/ether aa:c1:ab:ec:50:69 brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 0 maxmtu 65535 
     vlan protocol 802.1Q id 10 <REORDER_HDR> addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
 
 $ docker exec clab-pco-hq-sw bridge vlan show
@@ -62,7 +72,7 @@ br0               1 PVID Egress Untagged
 $ docker exec clab-pco-br-edge vtysh -c "show ip ospf neighbor"
 
 Neighbor ID     Pri State           Up Time         Dead Time Address         Interface                        RXmtL RqstL DBsmL
-192.0.2.2         1 Full/-          1m33s             36.532s 10.255.0.1      wg0:10.255.0.2                       0     0     0
+192.0.2.2         1 Full/-          3m21s             38.217s 10.255.0.1      wg0:10.255.0.2                       0     0     0
 
 
 $ docker exec clab-pco-br-edge vtysh -c "show ip route ospf"
@@ -74,11 +84,11 @@ Codes: K - kernel route, C - connected, L - local, S - static,
        t - trapped, o - offload failure
 
 IPv4 unicast VRF default:
-O>* 10.10.10.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.20.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.30.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.40.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.99.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
+O>* 10.10.10.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:17
+O>* 10.10.20.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:17
+O>* 10.10.30.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:17
+O>* 10.10.40.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:17
+O>* 10.10.99.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:17
 
 $ docker exec clab-pco-br-pc1 wget -qO- -T 3 http://10.10.20.10
 hq-srv-ok
@@ -90,9 +100,16 @@ PING 10.10.20.10 (10.10.20.10): 56 data bytes
 2 packets transmitted, 0 packets received, 100% packet loss
 
 $ (isp-pe2 capture while br-pc1 pings the HQ server: only WireGuard on the wire)
-08:28:41.505419 IP 198.51.100.17.51820 > 198.51.100.1.51820: UDP, length 128
-08:28:41.505646 IP 198.51.100.1.51820 > 198.51.100.17.51820: UDP, length 128
-08:28:42.505528 IP 198.51.100.17.51820 > 198.51.100.1.51820: UDP, length 128
+17:17:25.877783 IP 192.0.2.5.49152 > 192.0.2.6.3784: BFDv1, Control, State Up, Flags: [none], length: 24
+17:17:25.887446 IP 192.0.2.6.49153 > 192.0.2.5.3784: BFDv1, Control, State Up, Flags: [none], length: 24
+17:17:26.113206 IP 192.0.2.6.49153 > 192.0.2.5.3784: BFDv1, Control, State Up, Flags: [none], length: 24
 
 $ docker exec clab-pco-prometheus wget -qO- "http://localhost:9090/api/v1/query?query=lab_bgp_peer_up"
-{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"lab_bgp_peer_up","description":"hq-edge","instance":"clab-pco-isp-pe1:9100","job":"isp","node":"isp-pe1","peer":"192.0.2.2","remote_as":"65010"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe2","instance":"clab-pco-isp-pe1:9100","job":"isp","node":"isp-pe1","peer":"192.0.2.10","remote_as":"64500"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"br-edge","instance":"clab-pco-isp-pe2:9100","job":"isp","node":"isp-pe2","peer":"192.0.2.6","remote_as":"65010"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe1","instance":"clab-pco-isp-pe2:9100","job":"isp","node":"isp-pe2","peer":"192.0.2.9","remote_as":"64500"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"hq-edge-backup","instance":"clab-pco-isp-pe2:9100","job":"isp","node":"isp-pe2","peer":"192.0.2.14","remote_as":"65010"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe2","instance":"clab-pco-br-edge:9100","job":"edge","node":"br-edge","peer":"192.0.2.5","remote_as":"64500"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe1","instance":"clab-pco-hq-edge:9100","job":"edge","node":"hq-edge","peer":"192.0.2.1","remote_as":"64500"},"value":[1796459322.715,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe2","instance":"clab-pco-hq-edge:9100","job":"edge","node":"hq-edge","peer":"192.0.2.13","remote_as":"64500"},"value":[1796459322.715,"1"]}]}}
+{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe1","instance":"clab-pco-hq-edge:9100","job":"edge","node":"hq-edge","peer":"192.0.2.1","remote_as":"64500"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe2","instance":"clab-pco-hq-edge:9100","job":"edge","node":"hq-edge","peer":"192.0.2.13","remote_as":"64500"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"hq-edge","instance":"clab-pco-isp-pe1:9100","job":"isp","node":"isp-pe1","peer":"192.0.2.2","remote_as":"65010"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe2","instance":"clab-pco-isp-pe1:9100","job":"isp","node":"isp-pe1","peer":"192.0.2.10","remote_as":"64500"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"br-edge","instance":"clab-pco-isp-pe2:9100","job":"isp","node":"isp-pe2","peer":"192.0.2.6","remote_as":"65010"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe1","instance":"clab-pco-isp-pe2:9100","job":"isp","node":"isp-pe2","peer":"192.0.2.9","remote_as":"64500"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"hq-edge-backup","instance":"clab-pco-isp-pe2:9100","job":"isp","node":"isp-pe2","peer":"192.0.2.14","remote_as":"65010"},"value":[1796577447.930,"1"]},{"metric":{"__name__":"lab_bgp_peer_up","description":"isp-pe2","instance":"clab-pco-br-edge:9100","job":"edge","node":"br-edge","peer":"192.0.2.5","remote_as":"64500"},"value":[1796577447.930,"1"]}]}}
+$ docker exec clab-pco-hq-edge vtysh -c "show bfd peers brief"
+Session count: 2
+SessionId  LocalAddress                             PeerAddress                             Status          Profile             
+=========  ============                             ===========                             ======          =======             
+2992867125 192.0.2.2                                192.0.2.1                               up              lab                 
+3679926075 192.0.2.14                               192.0.2.13                              up              lab                 
+

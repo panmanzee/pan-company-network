@@ -1,0 +1,17 @@
+== mode: nobfd
+== 1. before: BFD peers and default route at hq-edge
+Session count: 1
+SessionId  LocalAddress                             PeerAddress                             Status          Profile             
+=========  ============                             ===========                             ======          =======             
+3679926075 192.0.2.14                               192.0.2.13                              up              lab                 
+default nhid 55 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+== 2. block all packets on isp-pe1 eth1 (interface stays UP)
+eth1@if314       UP             aa:c1:ab:72:ea:0c <BROADCAST,MULTICAST,UP,LOWER_UP> 
+== 3. default route moved to the backup ISP after 172.4 s
+default nhid 63 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
+BGP router identifier 192.0.2.2, local AS number 65010 VRF default vrf-id 0
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+192.0.2.1       4      64500        26        31        0    0    0 00:00:01         Idle        0 isp-pe1
+192.0.2.13      4      64500        19        21       12    0    0 00:04:31            1        1 isp-pe2
+== 5. remove the block; primary comes back
+default route: via 192.0.2.1  (after about 4 s)

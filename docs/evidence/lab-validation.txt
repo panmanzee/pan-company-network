@@ -1,100 +1,255 @@
-Lab validation run on DESKTOP-KMA4SKU, 2026-12-05T15:26:46+07:00
-$ ./scripts/lab.sh up  (fresh deploy, then wait 40 s for BGP/OSPF/WireGuard to settle)
-$ python3 -m pytest -v tests/
+Lab validation run on lab-host, 2026-12-07T00:06:37+07:00
+$ ./scripts/lab.sh up  (fresh deploy, then wait 40 s for BGP/BFD/OSPF/WireGuard to settle)
+00:07:01 INFO Containerlab started version=0.83.0
+00:07:02 INFO Parsing & checking topology file=company.clab.yml
+00:07:02 INFO Removing directory path=<repo>/lab/clab-pco
+00:07:02 INFO Creating docker network name=pco-mgmt IPv4 subnet=172.20.20.0/24 IPv6 subnet="" MTU=0
+00:07:03 INFO Creating lab directory path=<repo>/lab/clab-pco
+00:07:03 INFO Creating container name=alert-webhook
+00:07:03 INFO Creating container name=hq-edge
+00:07:03 INFO Creating container name=hq-srv
+00:07:03 INFO Creating container name=br-sw
+00:07:03 INFO Creating container name=isp-pe1
+00:07:03 INFO Creating container name=hq-pc2
+00:07:03 INFO Creating container name=br-edge
+00:07:03 INFO Creating container name=grafana
+00:07:03 INFO Creating container name=hq-guest1
+00:07:03 INFO Creating container name=hq-pc1
+00:07:03 INFO Creating container name=br-pc1
+00:07:03 INFO Creating container name=br-guest1
+00:07:09 INFO Creating container name=hq-sw
+00:07:09 INFO Creating container name=isp-pe2
+00:07:10 INFO Creating container name=internet
+00:07:12 INFO Created link: br-sw:eth2 ▪┄┄▪ br-pc1:eth1
+00:07:13 INFO Created link: br-sw:eth3 ▪┄┄▪ br-guest1:eth1
+00:07:14 INFO Created link: br-edge:eth2 ▪┄┄▪ br-sw:eth1
+00:07:15 INFO Creating container name=prometheus
+00:07:16 INFO Creating container name=alertmanager
+00:07:17 INFO Created link: isp-pe1:eth1 ▪┄┄▪ hq-edge:eth1
+00:07:18 INFO Created link: isp-pe1:eth3 ▪┄┄▪ internet:eth1
+00:07:19 INFO Created link: hq-sw:eth2 ▪┄┄▪ hq-pc1:eth1
+00:07:19 INFO Created link: hq-edge:eth2 ▪┄┄▪ hq-sw:eth1
+00:07:19 INFO Created link: hq-sw:eth3 ▪┄┄▪ hq-srv:eth1
+00:07:20 INFO Created link: isp-pe1:eth2 ▪┄┄▪ isp-pe2:eth2
+00:07:20 INFO Created link: hq-sw:eth4 ▪┄┄▪ hq-guest1:eth1
+00:07:20 INFO Created link: hq-sw:eth5 ▪┄┄▪ hq-pc2:eth1
+00:07:20 INFO Created link: isp-pe2:eth3 ▪┄┄▪ hq-edge:eth3
+00:07:20 INFO Created link: isp-pe2:eth1 ▪┄┄▪ br-edge:eth1
+00:07:31 INFO Executed command node=br-sw command="sh /setup.sh" stdout=""
+00:07:31 INFO Executed command node=isp-pe1 command="sysctl -w net.ipv4.ip_forward=1"
+  stdout=
+  │ net.ipv4.ip_forward = 1
+
+00:07:31 INFO Executed command node=br-edge command="sh /setup.sh"
+  stdout=
+  │ net.ipv4.ip_forward = 1
+
+00:07:31 INFO Executed command node=isp-pe1 command="ip route del default dev eth0" stdout=""
+00:07:31 INFO Executed command node=br-edge command="sh /start-exporter.sh" stdout=""
+00:07:31 INFO Executed command node=isp-pe1 command="ip addr add 192.0.2.1/30 dev eth1" stdout=""
+00:07:31 INFO Executed command node=isp-pe1 command="ip addr add 192.0.2.9/30 dev eth2" stdout=""
+00:07:31 INFO Executed command node=isp-pe1 command="ip addr add 203.0.113.1/24 dev eth3" stdout=""
+00:07:31 INFO Executed command node=isp-pe1 command="sh /start-exporter.sh" stdout=""
+00:07:31 INFO Executed command node=hq-srv command="sh /start.sh" stdout=""
+00:07:31 INFO Executed command node=internet command="ip addr add 203.0.113.10/24 dev eth1" stdout=""
+00:07:31 INFO Executed command node=internet command="ip route replace default via 203.0.113.1" stdout=""
+00:07:31 INFO Executed command node=internet command="sh /start.sh" stdout=""
+00:07:31 INFO Executed command node=hq-sw command="sh /setup.sh" stdout=""
+00:07:31 INFO Executed command node=isp-pe2 command="sysctl -w net.ipv4.ip_forward=1"
+  stdout=
+  │ net.ipv4.ip_forward = 1
+
+00:07:31 INFO Executed command node=hq-edge command="sh /setup.sh"
+  stdout=
+  │ net.ipv4.ip_forward = 1
+
+00:07:31 INFO Executed command node=hq-edge command="sh /start-exporter.sh" stdout=""
+00:07:31 INFO Executed command node=isp-pe2 command="ip route del default dev eth0" stdout=""
+00:07:31 INFO Executed command node=isp-pe2 command="ip addr add 192.0.2.5/30 dev eth1" stdout=""
+00:07:31 INFO Executed command node=isp-pe2 command="ip addr add 192.0.2.10/30 dev eth2" stdout=""
+00:07:31 INFO Executed command node=isp-pe2 command="ip addr add 192.0.2.13/30 dev eth3" stdout=""
+00:07:31 INFO Executed command node=isp-pe2 command="sh /start-exporter.sh" stdout=""
+00:07:31 INFO Executed command node=br-pc1 command="sh /dhcp.sh" stdout=""
+00:07:31 INFO Executed command node=br-guest1 command="sh /dhcp.sh" stdout=""
+00:07:31 ERRO Failed to execute command command="sh /dhcp.sh" node=hq-guest1 rc=1 stdout="" stderr=""
+00:07:31 INFO Executed command node=hq-pc2 command="sh /dhcp.sh" stdout=""
+00:07:31 INFO Executed command node=hq-pc1 command="sh /dhcp.sh" stdout=""
+00:07:31 INFO Adding host entries path=/etc/hosts
+00:07:31 INFO Adding SSH config for nodes path=/etc/ssh/ssh_config.d/clab-pco.conf
+[1m╭[0m[1m────────────────────────[0m[1m┬[0m[1m───────────────────────────[0m[1m┬[0m[1m─────────[0m[1m┬[0m[1m────────────────[0m[1m╮[0m
+[1m│[0m[1m          Name          [0m[1m│[0m[1m         Kind/Image        [0m[1m│[0m[1m  State  [0m[1m│[0m[1m IPv4/6 Address [0m[1m│[0m
+[1m├[0m[1m────────────────────────[0m[1m┼[0m[1m───────────────────────────[0m[1m┼[0m[1m─────────[0m[1m┼[0m[1m────────────────[0m[1m┤[0m
+│ clab-pco-alert-webhook │ linux                     │ running │ 172.20.20.11   │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-alertmanager  │ linux                     │ running │ 172.20.20.7    │
+│                        │ prom/alertmanager:v0.27.0 │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-br-edge       │ linux                     │ running │ 172.20.20.2    │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-br-guest1     │ linux                     │ running │ 172.20.20.12   │
+│                        │ alpine:3.20               │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-br-pc1        │ linux                     │ running │ 172.20.20.3    │
+│                        │ alpine:3.20               │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-br-sw         │ linux                     │ running │ 172.20.20.15   │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-grafana       │ linux                     │ running │ 172.20.20.16   │
+│                        │ grafana/grafana:11.3.0    │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-hq-edge       │ linux                     │ running │ 172.20.20.4    │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-hq-guest1     │ linux                     │ running │ 172.20.20.5    │
+│                        │ alpine:3.20               │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-hq-pc1        │ linux                     │ running │ 172.20.20.8    │
+│                        │ alpine:3.20               │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-hq-pc2        │ linux                     │ running │ 172.20.20.17   │
+│                        │ alpine:3.20               │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-hq-srv        │ linux                     │ running │ 172.20.20.13   │
+│                        │ busybox:1.36              │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-hq-sw         │ linux                     │ running │ 172.20.20.18   │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-internet      │ linux                     │ running │ 172.20.20.14   │
+│                        │ busybox:1.36              │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-isp-pe1       │ linux                     │ running │ 172.20.20.6    │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-isp-pe2       │ linux                     │ running │ 172.20.20.9    │
+│                        │ pan-frr:10.7.1            │         │ N/A            │
+├────────────────────────┼───────────────────────────┼─────────┼────────────────┤
+│ clab-pco-prometheus    │ linux                     │ running │ 172.20.20.10   │
+│                        │ prom/prometheus:v2.55.1   │         │ N/A            │
+╰────────────────────────┴───────────────────────────┴─────────┴────────────────╯
+$ python3 -m pytest -v -rs tests/
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-8.3.4, pluggy-1.7.0 -- /usr/bin/python3
 cachedir: .pytest_cache
-rootdir: /root/net/pan-company-network
+rootdir: <repo>
 plugins: anyio-4.16.0, platformdirs-4.14.7
-collecting ... collected 43 items
+collecting ... collected 62 items
 
-tests/test_addressing.py::test_real_file_clean PASSED                    [  2%]
-tests/test_addressing.py::test_overlap_detected PASSED                   [  4%]
-tests/test_addressing.py::test_bad_link_ip PASSED                        [  6%]
-tests/test_lab.py::test_bgp_established[hq-edge-192.0.2.1] PASSED        [  9%]
-tests/test_lab.py::test_bgp_established[br-edge-192.0.2.5] PASSED        [ 11%]
-tests/test_lab.py::test_bgp_established[isp-pe1-192.0.2.10] PASSED       [ 13%]
-tests/test_lab.py::test_hq_edge_gets_only_default_from_isp PASSED        [ 16%]
-tests/test_lab.py::test_ospf_over_tunnel_full PASSED                     [ 18%]
-tests/test_lab.py::test_branch_lan_learned_by_ospf PASSED                [ 20%]
-tests/test_lab.py::test_dhcp_lease[hq-pc1-10.10.10.] PASSED              [ 23%]
-tests/test_lab.py::test_dhcp_lease[hq-pc2-10.10.10.] PASSED              [ 25%]
-tests/test_lab.py::test_dhcp_lease[hq-guest1-10.10.30.] PASSED           [ 27%]
-tests/test_lab.py::test_dhcp_lease[br-pc1-10.20.10.] PASSED              [ 30%]
-tests/test_lab.py::test_dhcp_lease[br-guest1-10.20.30.] PASSED           [ 32%]
-tests/test_lab.py::test_dns_internal_name PASSED                         [ 34%]
-tests/test_lab.py::test_internet_reachable[hq-pc1] PASSED                [ 37%]
-tests/test_lab.py::test_internet_reachable[hq-guest1] PASSED             [ 39%]
-tests/test_lab.py::test_internet_reachable[br-pc1] PASSED                [ 41%]
-tests/test_lab.py::test_internet_reachable[br-guest1] PASSED             [ 44%]
-tests/test_lab.py::test_internet_reachable[hq-srv] PASSED                [ 46%]
-tests/test_lab.py::test_nat_source_is_public PASSED                      [ 48%]
-tests/test_lab.py::test_users_reach_server_vlan PASSED                   [ 51%]
-tests/test_lab.py::test_branch_reaches_hq_server_over_tunnel PASSED      [ 53%]
-tests/test_lab.py::test_tunnel_traffic_is_encrypted_on_isp PASSED        [ 55%]
-tests/test_lab.py::test_firewall_blocks[hq-guest1-10.10.20.10] PASSED    [ 58%]
-tests/test_lab.py::test_firewall_blocks[br-guest1-10.10.20.10] PASSED    [ 60%]
-tests/test_lab.py::test_firewall_blocks[hq-guest1-hq-pc1] PASSED         [ 62%]
-tests/test_lab.py::test_firewall_blocks[br-pc1-hq-guest1] PASSED         [ 65%]
-tests/test_lab.py::test_users_allowed_ports_to_servers[80] PASSED        [ 67%]
-tests/test_lab.py::test_users_allowed_ports_to_servers[443] PASSED       [ 69%]
-tests/test_lab.py::test_users_blocked_port_to_servers PASSED             [ 72%]
-tests/test_lab.py::test_branch_blocked_port_to_servers_over_tunnel PASSED [ 74%]
-tests/test_lab.py::test_servers_cannot_start_connections_to_users PASSED [ 76%]
+tests/test_addressing.py::test_real_file_clean PASSED                    [  1%]
+tests/test_addressing.py::test_overlap_detected PASSED                   [  3%]
+tests/test_addressing.py::test_bad_link_ip PASSED                        [  4%]
+tests/test_hygiene.py::test_published_ports_bind_to_localhost_only PASSED [  6%]
+tests/test_hygiene.py::test_edges_mount_only_their_own_wireguard_files PASSED [  8%]
+tests/test_hygiene.py::test_no_hardcoded_grafana_password PASSED         [  9%]
+tests/test_hygiene.py::test_exporter_does_not_bind_all_interfaces PASSED [ 11%]
+tests/test_hygiene.py::test_workflow_is_least_privilege_and_pinned PASSED [ 12%]
+tests/test_hygiene.py::test_python_requirements_are_pinned PASSED        [ 14%]
+tests/test_hygiene.py::test_edge_firewall_restricts_bgp_and_wireguard_sources PASSED [ 16%]
+tests/test_hygiene.py::test_branch_dns_forwards_hq_domain_and_no_unreachable_upstream PASSED [ 17%]
+tests/test_hygiene.py::test_no_private_keys_or_personal_paths_committed PASSED [ 19%]
+tests/test_lab.py::test_bgp_established[hq-edge-192.0.2.1] PASSED        [ 20%]
+tests/test_lab.py::test_bgp_established[br-edge-192.0.2.5] PASSED        [ 22%]
+tests/test_lab.py::test_bgp_established[isp-pe1-192.0.2.10] PASSED       [ 24%]
+tests/test_lab.py::test_hq_edge_gets_only_default_from_isp PASSED        [ 25%]
+tests/test_lab.py::test_bfd_session_up[hq-edge-192.0.2.1] PASSED         [ 27%]
+tests/test_lab.py::test_bfd_session_up[hq-edge-192.0.2.13] PASSED        [ 29%]
+tests/test_lab.py::test_bfd_session_up[br-edge-192.0.2.5] PASSED         [ 30%]
+tests/test_lab.py::test_ospf_over_tunnel_full PASSED                     [ 32%]
+tests/test_lab.py::test_branch_lan_learned_by_ospf PASSED                [ 33%]
+tests/test_lab.py::test_dhcp_lease[hq-pc1-10.10.10.] PASSED              [ 35%]
+tests/test_lab.py::test_dhcp_lease[hq-pc2-10.10.10.] PASSED              [ 37%]
+tests/test_lab.py::test_dhcp_lease[hq-guest1-10.10.30.] PASSED           [ 38%]
+tests/test_lab.py::test_dhcp_lease[br-pc1-10.20.10.] PASSED              [ 40%]
+tests/test_lab.py::test_dhcp_lease[br-guest1-10.20.30.] PASSED           [ 41%]
+tests/test_lab.py::test_dns_internal_name PASSED                         [ 43%]
+tests/test_lab.py::test_branch_resolves_hq_name_over_tunnel PASSED       [ 45%]
+tests/test_lab.py::test_hq_resolves_branch_name_over_tunnel PASSED       [ 46%]
+tests/test_lab.py::test_internet_reachable[hq-pc1] PASSED                [ 48%]
+tests/test_lab.py::test_internet_reachable[hq-guest1] PASSED             [ 50%]
+tests/test_lab.py::test_internet_reachable[br-pc1] PASSED                [ 51%]
+tests/test_lab.py::test_internet_reachable[br-guest1] PASSED             [ 53%]
+tests/test_lab.py::test_internet_reachable[hq-srv] PASSED                [ 54%]
+tests/test_lab.py::test_nat_source_is_public PASSED                      [ 56%]
+tests/test_lab.py::test_users_reach_server_vlan PASSED                   [ 58%]
+tests/test_lab.py::test_branch_reaches_hq_server_over_tunnel PASSED      [ 59%]
+tests/test_lab.py::test_tunnel_traffic_is_encrypted_on_isp PASSED        [ 61%]
+tests/test_lab.py::test_firewall_blocks[hq-guest1-10.10.20.10] PASSED    [ 62%]
+tests/test_lab.py::test_firewall_blocks[br-guest1-10.10.20.10] PASSED    [ 64%]
+tests/test_lab.py::test_firewall_blocks[hq-guest1-hq-pc1] PASSED         [ 66%]
+tests/test_lab.py::test_firewall_blocks[br-pc1-hq-guest1] PASSED         [ 67%]
+tests/test_lab.py::test_users_allowed_ports_to_servers[80] PASSED        [ 69%]
+tests/test_lab.py::test_users_allowed_ports_to_servers[443] PASSED       [ 70%]
+tests/test_lab.py::test_port_8080_is_open_on_the_server_itself PASSED    [ 72%]
+tests/test_lab.py::test_blocked_port_is_dropped_not_refused[hq-pc1] PASSED [ 74%]
+tests/test_lab.py::test_blocked_port_is_dropped_not_refused[br-pc1] PASSED [ 75%]
+tests/test_lab.py::test_servers_cannot_start_connections_to_users PASSED [ 77%]
 tests/test_lab.py::test_firewall_counters_show_drops PASSED              [ 79%]
-tests/test_lab.py::test_prometheus_scrapes_all_four_routers PASSED       [ 81%]
-tests/test_lab.py::test_prometheus_sees_both_hq_uplinks_established PASSED [ 83%]
-tests/test_lab.py::test_grafana_dashboard_provisioned PASSED             [ 86%]
+tests/test_lab.py::test_prometheus_scrapes_all_four_routers PASSED       [ 80%]
+tests/test_lab.py::test_prometheus_sees_both_hq_uplinks_established PASSED [ 82%]
+tests/test_lab.py::test_grafana_dashboard_provisioned PASSED             [ 83%]
+tests/test_lab.py::test_alertmanager_delivers_alert_to_webhook PASSED    [ 85%]
+tests/test_lab.py::test_exporter_listens_on_mgmt_address_only PASSED     [ 87%]
 tests/test_lab.py::test_failover_to_backup_isp_and_back PASSED           [ 88%]
-tests/test_monitoring.py::test_alert_rules_only_use_exported_metrics PASSED [ 90%]
+tests/test_lab.py::test_bfd_failover_when_link_stays_up PASSED           [ 90%]
+tests/test_monitoring.py::test_alert_rules_only_use_exported_metrics PASSED [ 91%]
 tests/test_monitoring.py::test_dashboard_only_uses_exported_metrics PASSED [ 93%]
 tests/test_monitoring.py::test_dashboard_panels_use_provisioned_datasource PASSED [ 95%]
-tests/test_monitoring.py::test_every_alert_has_a_summary PASSED          [ 97%]
-tests/test_monitoring.py::test_prometheus_scrapes_every_router PASSED    [100%]
+tests/test_monitoring.py::test_every_alert_has_a_summary PASSED          [ 96%]
+tests/test_monitoring.py::test_prometheus_scrapes_every_router PASSED    [ 98%]
+tests/test_monitoring.py::test_prometheus_sends_alerts_to_the_alertmanager_that_posts_to_the_webhook PASSED [100%]
 
-============================= 43 passed in 40.15s ==============================
+======================== 62 passed in 95.41s (0:01:35) =========================
 $ docker exec clab-pco-hq-edge vtysh -c "show bgp ipv4 unicast summary"
 BGP router identifier 192.0.2.2, local AS number 65010 VRF default vrf-id 0
-BGP table version 5
+BGP table version 7
 RIB entries 2, using 320 bytes of memory
 Peers 2, using 46 KiB of memory
 
 Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
-192.0.2.1       4      64500        12        12        5    0    0 00:00:04            1        1 isp-pe1
-192.0.2.13      4      64500        10        11        5    0    0 00:01:30            1        1 isp-pe2
+192.0.2.1       4      64500        16        18        7    0    0 00:00:02            1        1 isp-pe1
+192.0.2.13      4      64500        15        17        7    0    0 00:00:23            1        1 isp-pe2
 
 Total number of neighbors 2
+$ docker exec clab-pco-hq-edge vtysh -c "show bfd peers brief"
+Session count: 2
+SessionId  LocalAddress                             PeerAddress                             Status          Profile             
+=========  ============                             ===========                             ======          =======             
+3679926075 192.0.2.14                               192.0.2.13                              up              lab                 
+3013316409 192.0.2.2                                192.0.2.1                               up              lab                 
 $ docker exec clab-pco-hq-edge vtysh -c "show ip bgp 0.0.0.0/0"
-BGP routing table entry for 0.0.0.0/0, version 5
+BGP routing table entry for 0.0.0.0/0, version 7
 Paths: (2 available, best #1, table default)
   Not advertised to any peer
   64500
     192.0.2.1 from 192.0.2.1 (10.255.1.1)
       Origin IGP, metric 0, localpref 200, valid, external, best (Local Pref)
-      Last update: Sat Dec  5 08:28:23 2026
+      Last update: Sun Dec  6 17:09:48 2026
   64500
     192.0.2.13 from 192.0.2.13 (10.255.1.2)
       Origin IGP, metric 0, localpref 100, valid, external
-      Last update: Sat Dec  5 08:26:57 2026
+      Last update: Sun Dec  6 17:09:27 2026
 $ docker exec clab-pco-isp-pe2 vtysh -c "show ip bgp 198.51.100.0/28"
-BGP routing table entry for 198.51.100.0/28, version 6
+BGP routing table entry for 198.51.100.0/28, version 8
 Paths: (2 available, best #1, table default)
   Not advertised to any peer
   65010
     192.0.2.9 from 192.0.2.9 (10.255.1.1)
       Origin IGP, metric 0, localpref 100, valid, internal, best (AS Path)
-      Last update: Sat Dec  5 08:28:23 2026
+      Last update: Sun Dec  6 17:09:48 2026
   65010 65010 65010
     192.0.2.14 from 192.0.2.14 (192.0.2.2)
       Origin IGP, metric 0, valid, external
-      Last update: Sat Dec  5 08:26:57 2026
+      Last update: Sun Dec  6 17:09:27 2026
 $ docker exec clab-pco-hq-edge vtysh -c "show ip ospf neighbor"
 
 Neighbor ID     Pri State           Up Time         Dead Time Address         Interface                        RXmtL RqstL DBsmL
-192.0.2.6         1 Full/-          1m22s             37.899s 10.255.0.2      wg0:10.255.0.1                       0     0     0
+192.0.2.6         1 Full/-          2m19s             34.808s 10.255.0.2      wg0:10.255.0.1                       0     0     0
 
 $ docker exec clab-pco-hq-edge ip route
-default nhid 56 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+default nhid 55 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 10.10.10.0/24 dev eth2.10 proto kernel scope link src 10.10.10.1 
 10.10.20.0/24 dev eth2.20 proto kernel scope link src 10.10.20.1 
 10.10.30.0/24 dev eth2.30 proto kernel scope link src 10.10.30.1 
@@ -104,7 +259,7 @@ default nhid 56 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20
 10.20.30.0/24 nhid 48 via 10.255.0.2 dev wg0 proto ospf metric 20 
 10.20.99.0/24 nhid 48 via 10.255.0.2 dev wg0 proto ospf metric 20 
 10.255.0.0/30 dev wg0 proto kernel scope link src 10.255.0.1 
-172.20.20.0/24 dev eth0 proto kernel scope link src 172.20.20.3 
+172.20.20.0/24 dev eth0 proto kernel scope link src 172.20.20.4 
 192.0.2.0/30 dev eth1 proto kernel scope link src 192.0.2.2 
 192.0.2.12/30 dev eth3 proto kernel scope link src 192.0.2.14 
 blackhole 198.51.100.0/28 proto 196 metric 20 
@@ -117,8 +272,8 @@ interface: wg0
 peer: (key trimmed)
   endpoint: 198.51.100.17:51820
   allowed ips: 10.255.0.0/30, 10.20.0.0/16, 224.0.0.5/32
-  latest handshake: 1 minute, 27 seconds ago
-  transfer: 3.88 KiB received, 4.81 KiB sent
+  latest handshake: 15 seconds ago
+  transfer: 5.62 KiB received, 6.09 KiB sent
   persistent keepalive: every 10 seconds
 $ docker exec clab-pco-hq-sw bridge vlan show
 port              vlan-id  
@@ -142,7 +297,7 @@ table inet filter {
 		iifname "eth2.10" oifname "eth2.20" tcp dport { 53, 80, 443 } accept
 		iifname "eth2.10" oifname "eth2.20" udp dport 53 accept
 		iifname "eth2.10" oifname { "eth1", "eth3" } accept
-		iifname "eth2.10" counter packets 3 bytes 180 drop comment "users: everything else"
+		iifname "eth2.10" counter packets 6 bytes 360 drop comment "users: everything else"
 		iifname "eth2.20" oifname { "eth1", "eth3" } icmp type echo-request accept
 		iifname "eth2.20" oifname { "eth1", "eth3" } tcp dport { 80, 443 } accept
 		iifname "eth2.20" oifname { "eth1", "eth3" } udp dport { 53, 123 } accept
@@ -152,9 +307,9 @@ table inet filter {
 		iifname "eth2.40" oifname { "eth1", "eth3" } accept
 		iifname "eth2.40" counter packets 0 bytes 0 drop comment "voip: everything else"
 		iifname "eth2.99" accept
-		iifname "wg0" oifname "eth2.20" icmp type echo-request accept
-		iifname "wg0" oifname "eth2.20" tcp dport { 53, 80, 443 } accept
-		iifname "wg0" oifname "eth2.20" udp dport 53 accept
+		iifname "wg0" ip saddr 10.20.10.0/24 oifname "eth2.20" icmp type echo-request accept
+		iifname "wg0" ip saddr 10.20.10.0/24 oifname "eth2.20" tcp dport { 53, 80, 443 } accept
+		iifname "wg0" ip saddr 10.20.10.0/24 oifname "eth2.20" udp dport 53 accept
 		counter packets 0 bytes 0 drop
 	}
 }

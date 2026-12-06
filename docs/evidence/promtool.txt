@@ -3,10 +3,18 @@ Checking prometheus.yml
  SUCCESS: prometheus.yml is valid prometheus config file syntax
 
 Checking alerts.yml
-  SUCCESS: 5 rules found
+  SUCCESS: 6 rules found
 
 Checking alerts.yml
-  SUCCESS: 5 rules found
+  SUCCESS: 6 rules found
 
   SUCCESS
+
+Checking 'alertmanager.yml'  SUCCESS
+Found:
+ - global config
+ - route
+ - 0 inhibit rules
+ - 1 receivers
+ - 0 templates
 

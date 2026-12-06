@@ -2,32 +2,37 @@
   (no alerts)
 == 2. shut the BGP session hq-edge -> isp-pe2 (backup, 192.0.2.13)
 -- t=5s
-  BGPSessionDown   pending  hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
+  (no alerts)
 -- t=10s
   BGPSessionDown   pending  hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
   BGPSessionDown   pending  isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
 -- t=15s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
+  BGPSessionDown   pending  hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
   BGPSessionDown   pending  isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
 -- t=20s
   BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
   BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
 -- t=25s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
   BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
+  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
 -- t=30s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
   BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
+  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
 -- the metric behind it:
    192.0.2.1 isp-pe1 = 1
    192.0.2.13 isp-pe2 = 0
 == 3. enable the session again
 -- t=5s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
   BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
+  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
 -- t=10s
-  (no alerts)
+  BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
 -- t=15s
   (no alerts)
 -- t=20s
   (no alerts)
+== 4. what Alertmanager delivered to the in-lab webhook receiver (docker logs clab-pco-alert-webhook)
+{"ts": "17:16:39", "status": "firing", "alertname": "BGPSessionDown", "node": "isp-pe2", "summary": "isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down"}
+{"ts": "17:16:39", "status": "firing", "alertname": "BGPSessionDown", "node": "hq-edge", "summary": "hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down"}
+{"ts": "17:16:59", "status": "resolved", "alertname": "BGPSessionDown", "node": "isp-pe2", "summary": "isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down"}
+{"ts": "17:16:59", "status": "resolved", "alertname": "BGPSessionDown", "node": "hq-edge", "summary": "hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down"}
