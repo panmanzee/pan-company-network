@@ -28,7 +28,10 @@ def site_ctx(site):
         l = data["links"][u["link"]]
         ups.append(dict(iface=u["iface"], isp=l["a"], me=l["b"], net=l["net"], role="primary" if i == 0 else "backup"))
     srv = lambda st: [i for i, v in data["sites"][st]["vlans"].items() if v["name"] == "servers"]
-    return dict(d=data, site=site, s=s, vlans=s["vlans"], other=data["sites"][other],
+    other_site = other
+    users = lambda st: [v["net"] for v in data["sites"][st]["vlans"].values() if v["name"] == "users"][0]
+    return dict(d=data, site=site, other_site=other_site, other_users=users(other),
+                isp_ips=[u["isp"]["ip"] for u in ups], s=s, vlans=s["vlans"], other=data["sites"][other],
                 ups=ups, isp=ups[0]["isp"], me=ups[0]["me"], policy=data["policy"],
                 srv_id=(srv(site) or [None])[0],
                 srv_remote=(data["sites"][other]["vlans"][srv(other)[0]]["net"] if srv(other) else None),

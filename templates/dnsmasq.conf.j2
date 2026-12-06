@@ -1,9 +1,12 @@
 # {{ name }} DHCP + DNS, rendered from data/addressing.yml - do not edit by hand
+# No upstream resolver: the lab has no recursive DNS. Names of this site are answered here,
+# names of the other site are forwarded to its edge router over the tunnel.
 no-resolv
-server=1.1.1.1
 domain={{ site }}.lab
 local=/{{ site }}.lab/
 expand-hosts
+server=/{{ other_site }}.lab/{{ tun_peer.ip }}
+interface=wg0
 {% for id, v in vlans.items() %}
 {% if v.name in ('users', 'guest', 'voip') %}
 interface=eth2.{{ id }}

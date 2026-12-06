@@ -6,3 +6,5 @@ __pycache__/
 clab-*/
 .ansible/
 lab/keys/
+lab/secrets/
+.venv/

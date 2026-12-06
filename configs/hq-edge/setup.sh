@@ -22,7 +22,8 @@ ip link set eth2.40 up
 ip link add link eth2 name eth2.99 type vlan id 99 2>/dev/null || true
 ip addr replace 10.10.99.1/24 dev eth2.99
 ip link set eth2.99 up
-# site-to-site WireGuard: keys are generated per lab run into lab/keys (git-ignored)
+# site-to-site WireGuard: this node's private key and the peer's public key are mounted read-only
+# from lab/keys (git-ignored, created once by scripts/lab.sh, rotated with `lab.sh rekey`)
 ip link add wg0 type wireguard 2>/dev/null || true
 wg set wg0 listen-port 51820 private-key /keys/hq-edge.key \
   peer "$(cat /keys/br-edge.pub)" endpoint 198.51.100.17:51820 \
@@ -33,3 +34,4 @@ ip link set wg0 mtu 1420 up
 vtysh -c 'conf t' -c 'no ip protocol bgp route-map SET-SRC' -c 'ip protocol bgp route-map SET-SRC'
 nft -f /etc/nftables.nft
 dnsmasq --conf-file=/etc/dnsmasq.conf
+md5sum < /etc/dnsmasq.conf > /run/dnsmasq.conf.md5   # lets ansible restart dnsmasq only when its config changes
