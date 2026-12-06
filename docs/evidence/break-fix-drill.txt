@@ -12,9 +12,11 @@ FAILED tests/test_lab.py::test_firewall_blocks[hq-guest1-10.10.20.10] - Asser...
 FAILED tests/test_lab.py::test_firewall_blocks[hq-guest1-hq-pc1] - AssertionE...
 FAILED tests/test_lab.py::test_blocked_port_is_dropped_not_refused[hq-pc1] - ...
 FAILED tests/test_lab.py::test_firewall_counters_show_drops - AssertionError:...
-8 failed, 5 passed, 31 deselected
+8 failed, 5 passed, 39 deselected
 ## 3. Fix: re-apply the source of truth with Ansible
 $ ansible-playbook -i ansible/inventory.yml ansible/site.yml
+/root/pco-venv/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Rendered configs are in sync with data/addressing.yml] *******************
 
@@ -38,20 +40,20 @@ changed: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
 
 TASK [Apply FRR config (frr-reload only pushes the difference)] ****************
-ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
-TASK [Restart dnsmasq only when its config changed] ****************************
-ok: [clab-pco-br-edge]
+TASK [Restart both dnsmasq instances (main + guest) only when a config changed] ***
 ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
 TASK [BGP sessions are all Established] ****************************************
 ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
 
 TASK [BFD sessions are all up] *************************************************
-ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
 PLAY [Site tunnel] *************************************************************
 
@@ -67,4 +69,4 @@ localhost                  : ok=1    changed=0    unreachable=0    failed=0    s
 
 ## 4. Verify: same tests again
 .............                                                            [100%]
-13 passed, 31 deselected
+13 passed, 39 deselected

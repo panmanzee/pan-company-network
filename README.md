@@ -10,6 +10,11 @@ equivalent and the file that implements it), then [docs/WALKTHROUGH.md](docs/WAL
 step with the real expected output). [docs/DESIGN.md](docs/DESIGN.md) is the architecture;
 [docs/adr/](docs/adr/) holds the design decisions (FRR, WireGuard, OSPF, nftables, dual ISP + BFD, monitoring).
 
+> **At a glance**
+> - **0.7 s** failover to the backup ISP when a link stays up but silently drops traffic (BFD); the same failure takes **170 s** without it (BGP hold timer). Measured by `scripts/drill_bfd.sh`.
+> - **75 automated tests, 0 skipped** on a fresh deploy (52 against the live lab, 23 offline in CI), plus promtool unit tests for every alert rule.
+> - **Idempotent Ansible break/fix**: wipe the HQ firewall, tests fail, one playbook run repairs it (`changed=1` on the broken device), the next run reports `changed=0`.
+
 ![ci](https://github.com/panmanzee/pan-company-network/actions/workflows/ci.yml/badge.svg)
 
 ![Grafana dashboard of the running lab](docs/img/grafana-dashboard.png)
@@ -48,30 +53,30 @@ flowchart LR
 
 | Area | How |
 |---|---|
-| Internet edge | eBGP to the ISP at each site; prefix lists: we announce only our public /28 and accept only a default route; `maximum-prefix 5` per session; TCP 179 accepted only from the ISP routers |
+| Internet edge | eBGP to the ISP at each site; prefix lists: we announce only our public /28 and accept only a default route; `maximum-prefix 5` per session; TCP 179 accepted only from the ISP routers; ping from the ISP side is rate-limited (10/s) |
 | Dual ISP (HQ) | Second uplink to `isp-pe2`: primary by local-pref 200, backup announced with AS-path prepend. Cutting the primary link lost 1 of 450 pings (0.2 s) and the route returned by itself |
-| BFD | BFD (300 ms x 3) on every ISP BGP session. A silent failure (link up, traffic dropped) moves the default route to the backup ISP in 0.8 s; without BFD the same failure takes 172 s (BGP hold timer). `scripts/drill_bfd.sh` |
+| BFD | BFD (300 ms x 3) on every ISP BGP session. A silent failure (link up, traffic dropped) moves the default route to the backup ISP in 0.7 s; without BFD the same failure takes 170 s (BGP hold timer). `scripts/drill_bfd.sh` |
 | NAT | nftables SNAT of each site's 10.x supernet to its public address (198.51.100.1 / .17) |
 | LAN | Router-on-a-stick: VLAN subinterfaces on the edge; access switch = Linux bridge with VLAN filtering (trunk + access ports). HQ: Users 10, Servers 20, Guest 30, VoIP 40, Mgmt 99. Branch: Users 10, Guest 30, Mgmt 99 |
-| DHCP / DNS | dnsmasq on each edge: DHCP for user/guest/voice VLANs; each site answers its own domain (`hq.lab`, `branch.lab`) and forwards the other site's domain over the tunnel, so the branch resolves `srv.hq.lab`. No internet DNS in the lab |
+| DHCP / DNS | dnsmasq on each edge: DHCP for user/guest/voice VLANs; each site answers its own domain (`hq.lab`, `branch.lab`) and forwards the other site's domain over the tunnel, so the branch resolves `srv.hq.lab`. The guest VLAN is served by a second dnsmasq without internal records (`srv.hq.lab` -> NXDOMAIN). No internet DNS in the lab |
 | Site-to-site | WireGuard between the edges' public addresses, accepted only from the peer address. Keys are created once into the git-ignored `lab/keys/` (mode 600), reused on later runs (`lab.sh rekey` rotates them); each edge mounts only its own private key and the peer's public key. OSPF area 0 over the tunnel learns the other site's VLANs |
-| Firewall | nftables, default drop on input and forward: Users -> Servers only ping and TCP 53/80/443 + UDP 53 (ports are data in `policy:`), guest = internet only, servers cannot start connections to users, and the branch's users (source `10.20.10.0/24`) reach only the HQ servers over the tunnel, on those ports |
+| Firewall | nftables, default drop on input and forward: Users -> Servers only ping and TCP 53/80/443 + UDP 53 (ports are data in `policy:`), guest = internet only, servers cannot start connections to users, the management VLAN reaches only the servers (admin ports) and the internet, and the branch's users (source `10.20.10.0/24`) reach only the HQ servers over the tunnel, on those ports |
 | Monitoring | Exporter on every router (listening on the management address only) -> Prometheus (5 s) -> alert rules (BGP down, BFD down, OSPF down, tunnel stale, interface down) unit-tested with promtool in CI -> Alertmanager -> webhook receiver container (proof of delivery in the log; Discord/Slack: see LEARN.md) -> Grafana dashboard provisioned from `monitoring/grafana/dashboards/lab.json`. Prometheus, Alertmanager and Grafana are published on `127.0.0.1` only |
 | Config as code | `data/addressing.yml` -> `scripts/render.py` + `templates/` -> `configs/` (committed; CI fails if they drift) |
 | Apply / drift fix | `ansible/site.yml` over the `community.docker.docker` connection with an inventory of the two edges and two switches: VLAN config, nft syntax check + atomic replace, FRR diff reload, dnsmasq restart only on change, BGP/BFD/OSPF health assertions. Idempotent: a second run reports `changed=0` |
-| Tests | `tests/test_lab.py` (44 live checks: BGP, BFD, OSPF, DHCP, DNS across the tunnel, internet, NAT as seen by the ISP, tunnel traffic is WireGuard on the wire, firewall allowed/dropped ports and drop counters, Prometheus/Grafana up, alert delivered to the webhook, exporter not on data-plane addresses, cable-cut and BFD failover), `tests/test_addressing.py`, `tests/test_monitoring.py` (alert rules, dashboard and exporter agree on metric names) and `tests/test_hygiene.py` (localhost-only ports, key mounts, pinned CI, firewall source filters). Live tests fail, not skip, when `LAB_REQUIRED=1` |
+| Tests | `tests/test_lab.py` (52 live checks: BGP, BFD, OSPF, DHCP, DNS across the tunnel, internet, NAT as seen by the ISP, tunnel traffic is WireGuard on the wire, firewall allowed/dropped ports and drop counters, Prometheus/Grafana up, alert delivered to the webhook, exporter not on data-plane addresses, guests cannot resolve internal names, WAN ping is rate-limited, the management VLAN reaches only the servers, cable-cut and BFD failover), `tests/test_addressing.py`, `tests/test_monitoring.py` (alert rules, dashboard and exporter agree on metric names) and `tests/test_hygiene.py` (localhost-only ports, key mounts, pinned CI and pinned images, firewall source filters, no personal paths in scripts or docs). Live tests fail, not skip, when `LAB_REQUIRED=1` |
 
 ## Evidence (real command output from the lab)
 
 All files in `docs/evidence/` come from one fresh deploy (`bash scripts/collect_evidence.sh`).
 
-- `lab-validation.txt` - fresh `lab.sh up`, then `pytest -v tests/`: **62 passed, 0 failed, 0 skipped** (44 live); plus BGP summary with both uplinks, BFD peers, OSPF neighbor Full over wg0, routing table, `wg show`, bridge VLAN table, firewall chain with counters.
-- `bfd-drill.txt`, `bfd-drill-without-bfd.txt` - the link stays up but drops everything: failover after 0.8 s with BFD, 172 s without.
+- `lab-validation.txt` - fresh `lab.sh up`, then `pytest -v tests/`: **75 passed, 0 failed, 0 skipped** (52 live, run with the pinned `pytest` from `requirements.txt` in a virtualenv); plus BGP summary with both uplinks, BFD peers, OSPF neighbor Full over wg0, routing table, `wg show`, bridge VLAN table, firewall chain with counters.
+- `bfd-drill.txt`, `bfd-drill-without-bfd.txt` - the link stays up but drops everything: failover after 0.7 s with BFD, 170 s without.
 - `failover-drill.txt` - 450 pings while the primary ISP link is cut and restored: 1 lost, NAT address seen on the backup link.
 - `monitoring-alert-drill.txt` - shut a BGP session: `BGPSessionDown` pending -> firing -> cleared, and the Alertmanager notifications received by the webhook receiver. `monitoring-state.txt`: exporter output, Prometheus targets, Alertmanager, Grafana dashboard + datasource health. `promtool.txt`: config/rule checks, alert unit tests, `amtool check-config`.
-- `firewall-policy.txt` - allowed vs blocked ports from users and branch users, drop counters.
+- `firewall-policy.txt` - allowed vs blocked ports from users, branch users and the management VLAN, guest DNS (NXDOMAIN for internal names), the WAN ping limit, drop counters.
 - `ansible-run.txt` - two devices damaged on purpose, then two playbook runs: `changed=1` on each broken device, then `changed=0` everywhere. `break-fix-drill.txt` - wipe the HQ firewall, tests fail, Ansible repairs it, tests pass.
-- `walkthrough-outputs.txt` - the commands shown in the walkthrough. `step2.txt` - early ISP + HQ edge check.
+- `walkthrough-outputs.txt` - the commands shown in the walkthrough (`scripts/sync_walkthrough.py` copies them into `docs/WALKTHROUGH.md`, including the WireGuard capture on the ISP link).
 
 ## Run it
 
@@ -94,7 +99,7 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # re-apply configs 
 ```
 
 Prometheus <http://127.0.0.1:9090>, Alertmanager <http://127.0.0.1:9093>, Grafana <http://127.0.0.1:3000>
-(admin password: `GRAFANA_ADMIN_PASSWORD`, default `lab`; set it before `up` to change it).
+(admin password: `GRAFANA_ADMIN_PASSWORD`; the default `lab` is a deliberate lab-only value, safe only because the port is bound to `127.0.0.1`: set the variable before `up` on any shared host. `tests/test_hygiene.py` allows exactly this one default).
 
 ## Layout
 
@@ -104,7 +109,7 @@ monitoring/           exporter, Prometheus + Alertmanager config, alert rules + 
 templates/            Jinja2 templates for edge FRR/nftables/dnsmasq/setup and switches
 scripts/render.py     renders templates -> configs/  (--check = drift check)
 configs/              rendered company configs + hand-written ISP configs (the ISP is "not ours")
-lab/company.clab.yml  containerlab topology (17 nodes)
+lab/company.clab.yml  containerlab topology (18 nodes)
 ansible/              site.yml (apply + verify), inventory.yml, requirements.yml
 tests/                data, monitoring and hygiene tests (CI) and live lab tests
 docs/                 LEARN.md, WALKTHROUGH.md, DESIGN.md, adr/ (decisions), evidence/ (real outputs), img/

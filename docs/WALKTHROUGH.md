@@ -4,7 +4,7 @@ Everything below was run for real; the output blocks are copied from `docs/evide
 under each block). Your addresses for DHCP hosts, timestamps and key names will differ; everything else should match.
 
 **Where to run it.** Linux with Docker and Containerlab (this was a WSL2 Ubuntu on the PC). The
-lab uses 17 containers and about 1-2 GB of RAM. All commands are from the repo root.
+lab uses 18 containers and about 1-2 GB of RAM. All commands are from the repo root.
 
 ## 0. One-time setup
 
@@ -37,7 +37,7 @@ to see exactly what changed on which device.
 ./scripts/lab.sh up        # render --check, create WireGuard keys (first run only), containerlab deploy, retry DHCP
 sleep 40                   # BGP, OSPF and the tunnel need a moment
 ```
-You should see a table of 17 containers all `running` (ISP: isp-pe1, isp-pe2, internet; HQ: hq-edge, hq-sw,
+You should see a table of 18 containers all `running` (ISP: isp-pe1, isp-pe2, internet; HQ: hq-edge, hq-sw,
 hq-pc1, hq-pc2, hq-guest1, hq-srv; Branch: br-edge, br-sw, br-pc1, br-guest1; monitoring: prometheus, alertmanager, alert-webhook, grafana).
 
 The WireGuard keys are created the first time, into `lab/keys/` (mode 600, git-ignored), and reused by later runs;
@@ -49,12 +49,12 @@ Open `docker ps` or `containerlab inspect -t lab/company.clab.yml` any time to s
 
 ```
 $ docker exec clab-pco-hq-pc1 ip -4 addr show eth1 | grep inet
-    inet 10.10.10.188/24 brd 10.10.10.255 scope global eth1
+    inet 10.10.10.179/24 brd 10.10.10.255 scope global eth1
 
 $ docker exec clab-pco-hq-pc1 ip route
-default via 10.10.10.1 dev eth1  metric 303 
-10.10.10.0/24 dev eth1 scope link  src 10.10.10.188 
-172.20.20.0/24 dev eth0 scope link  src 172.20.20.9 
+default via 10.10.10.1 dev eth1  metric 798 
+10.10.10.0/24 dev eth1 scope link  src 10.10.10.179 
+172.20.20.0/24 dev eth0 scope link  src 172.20.20.13 
 
 $ docker exec clab-pco-hq-pc1 nslookup srv.hq.lab 10.10.10.1
 Server:		10.10.10.1
@@ -62,6 +62,8 @@ Address:	10.10.10.1:53
 
 Name:	srv.hq.lab
 Address: 10.10.20.10
+
+Non-authoritative answer:
 ```
 
 The branch resolves the HQ name too: `br-edge` forwards `hq.lab` to `hq-edge` through the WireGuard tunnel
@@ -71,6 +73,11 @@ The branch resolves the HQ name too: `br-edge` forwards `hq.lab` to `hq-edge` th
 $ docker exec clab-pco-br-pc1 nslookup srv.hq.lab 10.20.10.1
 Server:		10.20.10.1
 Address:	10.20.10.1:53
+
+Name:	srv.hq.lab
+Address: 10.10.20.10
+
+Non-authoritative answer:
 ```
 
 `hq-pc1` is on VLAN 10 (it got `10.10.10.x` from dnsmasq on `hq-edge`, gateway `.1` = the VLAN 10
@@ -88,6 +95,7 @@ eth2              10 PVID Egress Untagged
 eth3              20 PVID Egress Untagged
 eth4              30 PVID Egress Untagged
 eth5              10 PVID Egress Untagged
+eth6              99 PVID Egress Untagged
 br0               1 PVID Egress Untagged
 ```
 
@@ -96,7 +104,7 @@ br0               1 PVID Egress Untagged
 ```
 $ docker exec clab-pco-hq-edge ip -d link show eth2.10 | sed -n 1,3p
 3: eth2.10@eth2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 9500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
-    link/ether aa:c1:ab:1d:a3:ce brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 0 maxmtu 65535 
+    link/ether aa:c1:ab:36:50:61 brd ff:ff:ff:ff:ff:ff promiscuity 0 allmulti 0 minmtu 0 maxmtu 65535 
     vlan protocol 802.1Q id 10 <REORDER_HDR> addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 gso_ipv4_max_size 65536 gro_ipv4_max_size 65536 
 ```
 
@@ -108,21 +116,21 @@ internet-ok
 
 $ docker exec clab-pco-hq-pc1 ping -c 3 203.0.113.10
 PING 203.0.113.10 (203.0.113.10): 56 data bytes
-64 bytes from 203.0.113.10: seq=0 ttl=62 time=0.108 ms
-64 bytes from 203.0.113.10: seq=1 ttl=62 time=0.134 ms
-64 bytes from 203.0.113.10: seq=2 ttl=62 time=0.122 ms
+64 bytes from 203.0.113.10: seq=0 ttl=62 time=13.976 ms
+64 bytes from 203.0.113.10: seq=1 ttl=62 time=0.112 ms
+64 bytes from 203.0.113.10: seq=2 ttl=62 time=0.227 ms
 
 --- 203.0.113.10 ping statistics ---
 3 packets transmitted, 3 packets received, 0% packet loss
-round-trip min/avg/max = 0.108/0.121/0.134 ms
+round-trip min/avg/max = 0.112/4.771/13.976 ms
 ```
 
 The ISP only ever sees the public NAT address, never 10.x (the capture is on `isp-pe1`, on the link to the internet node):
 
 ```
 $ (isp-pe1 capture while hq-pc1 pings the internet)
-08:28:35.776691 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 153, seq 0, length 64
-08:28:35.776711 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 153, seq 0, length 64
+18:09:49.844935 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 224, seq 0, length 64
+18:09:49.844956 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 224, seq 0, length 64
 ```
 
 The rule that does it:
@@ -142,13 +150,13 @@ table ip nat {
 ```
 $ docker exec clab-pco-hq-edge vtysh -c "show bgp ipv4 unicast summary"
 BGP router identifier 192.0.2.2, local AS number 65010 VRF default vrf-id 0
-BGP table version 5
+BGP table version 7
 RIB entries 2, using 320 bytes of memory
 Peers 2, using 46 KiB of memory
 
 Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
-192.0.2.1       4      64500        12        12        5    0    0 00:00:04            1        1 isp-pe1
-192.0.2.13      4      64500        10        11        5    0    0 00:01:30            1        1 isp-pe2
+192.0.2.1       4      64500        16        19        7    0    0 00:00:02            1        1 isp-pe1
+192.0.2.13      4      64500        14        15        7    0    0 00:00:36            1        1 isp-pe2
 
 Total number of neighbors 2
 ```
@@ -157,17 +165,17 @@ and it prefers the primary (local-preference 200) over the backup (100):
 
 ```
 $ docker exec clab-pco-hq-edge vtysh -c "show ip bgp 0.0.0.0/0"
-BGP routing table entry for 0.0.0.0/0, version 5
+BGP routing table entry for 0.0.0.0/0, version 7
 Paths: (2 available, best #1, table default)
   Not advertised to any peer
   64500
     192.0.2.1 from 192.0.2.1 (10.255.1.1)
       Origin IGP, metric 0, localpref 200, valid, external, best (Local Pref)
-      Last update: Sat Dec  5 08:28:23 2026
+      Last update: Sun Dec  6 18:02:17 2026
   64500
     192.0.2.13 from 192.0.2.13 (10.255.1.2)
       Origin IGP, metric 0, localpref 100, valid, external
-      Last update: Sat Dec  5 08:26:57 2026
+      Last update: Sun Dec  6 18:01:43 2026
 ```
 
 Only a default route is accepted from the ISP (`PfxRcd 1`), and we announce only our public /28.
@@ -180,7 +188,7 @@ From the branch router:
 $ docker exec clab-pco-br-edge vtysh -c "show ip ospf neighbor"
 
 Neighbor ID     Pri State           Up Time         Dead Time Address         Interface                        RXmtL RqstL DBsmL
-192.0.2.2         1 Full/-          1m33s             36.532s 10.255.0.1      wg0:10.255.0.2                       0     0     0
+192.0.2.2         1 Full/-          3m34s             35.887s 10.255.0.1      wg0:10.255.0.2                       0     0     0
 ```
 
 ```
@@ -193,11 +201,11 @@ Codes: K - kernel route, C - connected, L - local, S - static,
        t - trapped, o - offload failure
 
 IPv4 unicast VRF default:
-O>* 10.10.10.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.20.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.30.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.40.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
-O>* 10.10.99.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:01:29
+O>* 10.10.10.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:29
+O>* 10.10.20.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:29
+O>* 10.10.30.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:29
+O>* 10.10.40.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:29
+O>* 10.10.99.0/24 [110/20] via 10.255.0.1, wg0, weight 1, 00:03:29
 ```
 
 Branch learned all HQ VLANs by OSPF over the WireGuard interface `wg0`. A branch user can reach the HQ web server:
@@ -212,9 +220,9 @@ On the ISP only WireGuard (UDP 51820 between the two public addresses) is visibl
 
 ```
 $ (isp-pe2 capture while br-pc1 pings the HQ server: only WireGuard on the wire)
-08:28:41.505419 IP 198.51.100.17.51820 > 198.51.100.1.51820: UDP, length 128
-08:28:41.505646 IP 198.51.100.1.51820 > 198.51.100.17.51820: UDP, length 128
-08:28:42.505528 IP 198.51.100.17.51820 > 198.51.100.1.51820: UDP, length 128
+18:09:56.769792 IP 198.51.100.17.51820 > 198.51.100.1.51820: UDP, length 128
+18:09:56.783377 IP 198.51.100.1.51820 > 198.51.100.17.51820: UDP, length 128
+18:09:57.769992 IP 198.51.100.17.51820 > 198.51.100.1.51820: UDP, length 128
 ```
 
 ## 6. Firewall: allowed and blocked (`scripts/show_firewall.sh`)
@@ -241,7 +249,7 @@ HTTPS 443  (policy: allowed)                   ALLOWED
 HTTP  80   (policy: allowed)                   ALLOWED
 8080       (not in policy)                     BLOCKED
 == servers -> users (new connection from the server side)
-hq-srv ping hq-pc1 (10.10.10.113)              BLOCKED
+hq-srv ping hq-pc1 (10.10.10.179)              BLOCKED
 == drop counters on hq-edge (packets matched by the tightened rules)
 		iifname "eth2.10" oifname "eth2.20" icmp type echo-request accept
 		iifname "eth2.10" oifname "eth2.20" tcp dport { 53, 80, 443 } accept
@@ -269,7 +277,7 @@ and the new rule is live without redeploying.
 ```sh
 python3 -m pytest -v tests
 ```
-Expected last line: `62 passed` (3 addressing tests, 6 monitoring-file tests, 9 repository-hygiene tests, 44 live-lab tests).
+Expected last line: `75 passed` (3 addressing tests, 7 monitoring-file tests, 13 repository-hygiene tests, 52 live-lab tests).
 Without a lab the live tests skip themselves (that is what CI sees). With `LAB_REQUIRED=1` a missing lab is a
 failure; `scripts/validate.sh` sets it, deploys a fresh lab, runs the suite and exits non-zero on any failure or skip.
 The list is in `docs/evidence/lab-validation.txt`. The last live tests take the primary uplink down (cable cut) and then
@@ -304,8 +312,8 @@ lab_interface_up{interface="wg0"} 1
 lab_interface_up{interface="eth1"} 1
 lab_interface_up{interface="eth2"} 1
 lab_interface_up{interface="eth3"} 1
-lab_wireguard_handshake_age_seconds{interface="wg0",peer="KD8BbkYr"} 4
-lab_exporter_scrape_timestamp_seconds 1796577848
+lab_wireguard_handshake_age_seconds{interface="wg0",peer="KD8BbkYr"} 100
+lab_exporter_scrape_timestamp_seconds 1796580599
 ```
 
 The exporter listens on the router's management address only. On the data-plane address it is closed:
@@ -350,46 +358,7 @@ Found:
  - 0 templates
 ```
 
-**Make an alert fire for real** (`bash scripts/drill_alert.sh`): shut the BGP session `hq-edge` -> `isp-pe2`.
-Prometheus goes `pending` after the metric drops, `firing` after 10 s; both ends (`hq-edge` and `isp-pe2`) report it.
-Then the session is re-enabled and the alert clears.
-
-```
-== 2. shut the BGP session hq-edge -> isp-pe2 (backup, 192.0.2.13)
--- t=5s
-  BGPSessionDown   pending  hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
--- t=10s
-  BGPSessionDown   pending  hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
-  BGPSessionDown   pending  isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
--- t=15s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
-  BGPSessionDown   pending  isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
--- t=20s
-  BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
--- t=25s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
-  BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
--- t=30s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
-  BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
--- the metric behind it:
-   192.0.2.1 isp-pe1 = 1
-   192.0.2.13 isp-pe2 = 0
-```
-
-```
-== 3. enable the session again
--- t=5s
-  BGPSessionDown   firing   hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down
-  BGPSessionDown   firing   isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down
--- t=10s
-  (no alerts)
--- t=15s
-  (no alerts)
--- t=20s
-  (no alerts)
-```
+**Make an alert fire for real:** section 11 runs `scripts/drill_alert.sh` and shows the whole alert lifecycle.
 
 ## 9. Dual-ISP failover (`bash scripts/drill_failover.sh`)
 
@@ -404,35 +373,35 @@ Paths: (2 available, best #1, table default)
   64500
     192.0.2.1 from 192.0.2.1 (10.255.1.1)
       Origin IGP, metric 0, localpref 200, valid, external, best (Local Pref)
-      Last update: Sun Dec  6 17:13:57 2026
+      Last update: Sun Dec  6 18:06:21 2026
   64500
     192.0.2.13 from 192.0.2.13 (10.255.1.2)
       Origin IGP, metric 0, localpref 100, valid, external
-      Last update: Sun Dec  6 17:09:26 2026
-default nhid 55 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+      Last update: Sun Dec  6 18:01:38 2026
+default nhid 53 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 ```
 
 ```
 == 3. t=10s: cut the primary uplink (isp-pe1 eth1 down)
 -- 3s later: route at hq-edge
-default nhid 63 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
+default nhid 61 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
 -- NAT source seen on the backup link (isp-pe2 eth3):
-17:14:34.152786 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 137, seq 70, length 64
-17:14:34.152828 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 137, seq 70, length 64
+18:06:59.381447 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 149, seq 71, length 64
+18:06:59.381498 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 149, seq 71, length 64
 -- branch still reaches HQ server over the tunnel (br-pc1 -> 10.10.20.10):
 2 packets transmitted, 2 packets received, 0% packet loss
-round-trip min/avg/max = 0.527/0.532/0.538 ms
+round-trip min/avg/max = 0.679/0.859/1.039 ms
 == 4. t=~35s: restore the primary uplink
 -- route back on the primary:
-default nhid 72 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+default nhid 70 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 ```
 
 ```
 == 5. result
 --- 203.0.113.10 ping statistics ---
 450 packets transmitted, 449 packets received, 0% packet loss
-round-trip min/avg/max = 0.094/0.167/1.170 ms
-lost 1 of 450 pings, outage runs (seq ranges): [(52, 52)]
+round-trip min/avg/max = 0.097/0.260/22.443 ms
+lost 1 of 450 pings, outage runs (seq ranges): [(53, 53)]
 estimated outage per run: 0.2s
 ```
 
@@ -451,21 +420,21 @@ routers every 300 ms; three missed hellos declare the neighbour dead.
 Session count: 2
 SessionId  LocalAddress                             PeerAddress                             Status          Profile             
 =========  ============                             ===========                             ======          =======             
-3679926075 192.0.2.14                               192.0.2.13                              up              lab                 
-3013316409 192.0.2.2                                192.0.2.1                               up              lab                 
-default nhid 55 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+1970829272 192.0.2.14                               192.0.2.13                              up              lab                 
+1575976444 192.0.2.2                                192.0.2.1                               up              lab                 
+default nhid 53 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 == 2. block all packets on isp-pe1 eth1 (interface stays UP)
-eth1@if314       UP             aa:c1:ab:72:ea:0c <BROADCAST,MULTICAST,UP,LOWER_UP> 
-== 3. default route moved to the backup ISP after 0.8 s
-default nhid 44 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
+eth1@if603       UP             aa:c1:ab:be:d6:ac <BROADCAST,MULTICAST,UP,LOWER_UP> 
+== 3. default route moved to the backup ISP after 0.7 s
+default nhid 42 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
 BGP router identifier 192.0.2.2, local AS number 65010 VRF default vrf-id 0
 Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
-192.0.2.1       4      64500        16        19        0    0    0 00:00:01         Idle        0 isp-pe1
-192.0.2.13      4      64500        15        17        8    0    0 00:00:57            1        1 isp-pe2
+192.0.2.1       4      64500        16        20        0    0    0 00:00:01         Idle        0 isp-pe1
+192.0.2.13      4      64500        15        16        8    0    0 00:01:10            1        1 isp-pe2
 == 4. ping result (150 pings, 0.2 s apart, hq-pc1 -> internet)
 --- 203.0.113.10 ping statistics ---
 150 packets transmitted, 145 packets received, 3% packet loss
-round-trip min/avg/max = 0.090/0.165/0.399 ms
+round-trip min/avg/max = 0.098/0.198/3.228 ms
 == 5. remove the block; primary comes back
 default route: via 192.0.2.1  (after about 4 s)
 ```
@@ -479,21 +448,21 @@ ends of the primary session (`bash scripts/drill_bfd.sh nobfd`): BGP has to wait
 Session count: 1
 SessionId  LocalAddress                             PeerAddress                             Status          Profile             
 =========  ============                             ===========                             ======          =======             
-3679926075 192.0.2.14                               192.0.2.13                              up              lab                 
-default nhid 55 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+1970829272 192.0.2.14                               192.0.2.13                              up              lab                 
+default nhid 53 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 == 2. block all packets on isp-pe1 eth1 (interface stays UP)
-eth1@if314       UP             aa:c1:ab:72:ea:0c <BROADCAST,MULTICAST,UP,LOWER_UP> 
-== 3. default route moved to the backup ISP after 172.4 s
-default nhid 63 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
+eth1@if603       UP             aa:c1:ab:be:d6:ac <BROADCAST,MULTICAST,UP,LOWER_UP> 
+== 3. default route moved to the backup ISP after 170.2 s
+default nhid 61 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
 BGP router identifier 192.0.2.2, local AS number 65010 VRF default vrf-id 0
 Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
-192.0.2.1       4      64500        26        31        0    0    0 00:00:01         Idle        0 isp-pe1
-192.0.2.13      4      64500        19        21       12    0    0 00:04:31            1        1 isp-pe2
+192.0.2.1       4      64500        26        32        0    0    0 00:00:01      Connect        0 isp-pe1
+192.0.2.13      4      64500        18        19       12    0    0 00:04:42            1        1 isp-pe2
 == 5. remove the block; primary comes back
 default route: via 192.0.2.1  (after about 4 s)
 ```
 
-Same failure, **0.8 s with BFD against 172.4 s without**. (The script puts BFD back when it finishes.)
+Same failure, **0.7 s with BFD against 170.2 s without**. (The script puts BFD back when it finishes.)
 Check the BFD sessions at any time with `docker exec clab-pco-hq-edge vtysh -c "show bfd peers brief"`.
 
 ## 11. Alerts reach a receiver (`bash scripts/drill_alert.sh`)
@@ -540,10 +509,10 @@ What the receiver logged (`docker logs clab-pco-alert-webhook`, last four lines)
 
 ```
 == 4. what Alertmanager delivered to the in-lab webhook receiver (docker logs clab-pco-alert-webhook)
-{"ts": "17:16:39", "status": "firing", "alertname": "BGPSessionDown", "node": "isp-pe2", "summary": "isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down"}
-{"ts": "17:16:39", "status": "firing", "alertname": "BGPSessionDown", "node": "hq-edge", "summary": "hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down"}
-{"ts": "17:16:59", "status": "resolved", "alertname": "BGPSessionDown", "node": "isp-pe2", "summary": "isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down"}
-{"ts": "17:16:59", "status": "resolved", "alertname": "BGPSessionDown", "node": "hq-edge", "summary": "hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down"}
+{"ts": "18:08:59", "status": "firing", "alertname": "BGPSessionDown", "node": "hq-edge", "summary": "hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down"}
+{"ts": "18:09:04", "status": "firing", "alertname": "BGPSessionDown", "node": "isp-pe2", "summary": "isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down"}
+{"ts": "18:09:18", "status": "resolved", "alertname": "BGPSessionDown", "node": "hq-edge", "summary": "hq-edge: BGP session to 192.0.2.13 (isp-pe2) is down"}
+{"ts": "18:09:23", "status": "resolved", "alertname": "BGPSessionDown", "node": "isp-pe2", "summary": "isp-pe2: BGP session to 192.0.2.14 (hq-edge-backup) is down"}
 ```
 
 To send the same alerts to Discord or Slack, replace the receiver as described in `docs/LEARN.md` section 14
@@ -577,7 +546,7 @@ FAILED tests/test_lab.py::test_firewall_blocks[hq-guest1-10.10.20.10] - Asser...
 FAILED tests/test_lab.py::test_firewall_blocks[hq-guest1-hq-pc1] - AssertionE...
 FAILED tests/test_lab.py::test_blocked_port_is_dropped_not_refused[hq-pc1] - ...
 FAILED tests/test_lab.py::test_firewall_counters_show_drops - AssertionError:...
-8 failed, 5 passed, 31 deselected
+8 failed, 5 passed, 39 deselected
 ## 3. Fix: re-apply the source of truth with Ansible
 $ ansible-playbook -i ansible/inventory.yml ansible/site.yml
 PLAY RECAP *********************************************************************
@@ -588,7 +557,7 @@ clab-pco-hq-sw             : ok=1    changed=0    unreachable=0    failed=0    s
 localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 ## 4. Verify: same tests again
 .............                                                            [100%]
-13 passed, 31 deselected
+13 passed, 39 deselected
 (full Ansible output: docs/evidence/break-fix-drill.txt)
 ```
 

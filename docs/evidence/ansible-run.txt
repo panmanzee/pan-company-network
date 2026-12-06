@@ -1,5 +1,7 @@
 == drift: delete the whole firewall on hq-edge, remove VLAN 10 from a switch port on hq-sw
 $ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # run 1 (repairs the drift)
+/root/pco-venv/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Rendered configs are in sync with data/addressing.yml] *******************
 
@@ -9,24 +11,24 @@ ok: [localhost]
 PLAY [Access switches (VLAN-aware bridge)] *************************************
 
 TASK [Apply bridge/VLAN config (setup.sh is idempotent)] ***********************
-ok: [clab-pco-br-sw]
 changed: [clab-pco-hq-sw]
+ok: [clab-pco-br-sw]
 
 PLAY [Edge routers (firewall, routing, DHCP/DNS)] ******************************
 
 TASK [Syntax-check firewall/NAT ruleset] ***************************************
-ok: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
 TASK [Apply firewall/NAT ruleset (atomic replace)] *****************************
-changed: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
+changed: [clab-pco-hq-edge]
 
 TASK [Apply FRR config (frr-reload only pushes the difference)] ****************
-ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
-TASK [Restart dnsmasq only when its config changed] ****************************
+TASK [Restart both dnsmasq instances (main + guest) only when a config changed] ***
 ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
 
@@ -35,8 +37,8 @@ ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
 
 TASK [BFD sessions are all up] *************************************************
-ok: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
 PLAY [Site tunnel] *************************************************************
 
@@ -52,6 +54,8 @@ localhost                  : ok=1    changed=0    unreachable=0    failed=0    s
 
 
 $ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # run 2 (nothing left to do)
+/root/pco-venv/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Rendered configs are in sync with data/addressing.yml] *******************
 
@@ -67,28 +71,28 @@ ok: [clab-pco-hq-sw]
 PLAY [Edge routers (firewall, routing, DHCP/DNS)] ******************************
 
 TASK [Syntax-check firewall/NAT ruleset] ***************************************
-ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
 TASK [Apply firewall/NAT ruleset (atomic replace)] *****************************
-ok: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
 TASK [Apply FRR config (frr-reload only pushes the difference)] ****************
 ok: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
 
-TASK [Restart dnsmasq only when its config changed] ****************************
-ok: [clab-pco-hq-edge]
+TASK [Restart both dnsmasq instances (main + guest) only when a config changed] ***
 ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
 TASK [BGP sessions are all Established] ****************************************
 ok: [clab-pco-hq-edge]
 ok: [clab-pco-br-edge]
 
 TASK [BFD sessions are all up] *************************************************
-ok: [clab-pco-br-edge]
 ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
 PLAY [Site tunnel] *************************************************************
 

@@ -5,8 +5,20 @@ HTTPS 443  (policy: allowed)                   ALLOWED
 == branch users (br-pc1) -> HQ servers over the tunnel
 HTTP  80   (policy: allowed)                   ALLOWED
 8080       (not in policy)                     BLOCKED
+== management VLAN 99 (hq-mgmt1 10.10.99.10): servers on admin ports and the internet only
+ping the servers                               ALLOWED
+HTTP 80 on the servers                         ALLOWED
+8080 on the servers (not listed)               BLOCKED
+ping containerlab mgmt network (172.20.20.15)  BLOCKED
+== guest VLAN DNS: internal names are not resolvable
+hq-guest1 nslookup srv.hq.lab                  NXDOMAIN
+== WAN ICMP limit (isp-pe1 sends 200 pings in 1 s to hq-edge)
+200 packets transmitted, 39 received, 80.5% packet loss, time 1872ms
+		iifname { "eth1", "eth3" } icmp type echo-request limit rate 10/second burst 20 packets accept
+		iifname { "eth1", "eth3" } icmp type echo-request counter packets 323 bytes 27132 drop comment "wan ping over the limit"
+		iifname != { "eth1", "eth3" } ip protocol icmp accept
 == servers -> users (new connection from the server side)
-hq-srv ping hq-pc1 (10.10.10.113)              BLOCKED
+hq-srv ping hq-pc1 (10.10.10.179)              BLOCKED
 == drop counters on hq-edge (packets matched by the tightened rules)
 		iifname "eth2.10" oifname "eth2.20" icmp type echo-request accept
 		iifname "eth2.10" oifname "eth2.20" tcp dport { 53, 80, 443 } accept
@@ -17,6 +29,10 @@ hq-srv ping hq-pc1 (10.10.10.113)              BLOCKED
 		iifname "eth2.20" oifname { "eth1", "eth3" } udp dport { 53, 123 } accept
 		iifname "eth2.20" counter packets 2 bytes 168 drop comment "servers: everything else"
 		iifname "eth2.40" counter packets 0 bytes 0 drop comment "voip: everything else"
+		iifname "eth2.99" oifname "eth2.20" icmp type echo-request accept
+		iifname "eth2.99" oifname "eth2.20" tcp dport { 22, 53, 80, 443 } accept
+		iifname "eth2.99" oifname "eth2.20" udp dport 53 accept
+		iifname "eth2.99" counter packets 9 bytes 612 drop comment "mgmt: everything else"
 		iifname "wg0" ip saddr 10.20.10.0/24 oifname "eth2.20" icmp type echo-request accept
 		iifname "wg0" ip saddr 10.20.10.0/24 oifname "eth2.20" tcp dport { 53, 80, 443 } accept
 		iifname "wg0" ip saddr 10.20.10.0/24 oifname "eth2.20" udp dport 53 accept

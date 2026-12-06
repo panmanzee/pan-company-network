@@ -18,7 +18,7 @@ Out of scope: real hardware, IPv6, a second core switch, Terraform, a VoIP endpo
 | ISP (AS64500) | `isp-pe1`, `isp-pe2`, `internet` | Two FRR routers (iBGP between them) and one web server standing in for the internet |
 | HQ (AS65010) | `hq-edge` | FRR (eBGP to both ISP routers, OSPF), nftables firewall + NAT, dnsmasq, WireGuard |
 | | `hq-sw` | Linux bridge with VLAN filtering (trunk + access ports) |
-| | `hq-pc1/2`, `hq-guest1`, `hq-srv` | Hosts; `hq-srv` is the web server in the servers VLAN |
+| | `hq-pc1/2`, `hq-guest1`, `hq-mgmt1`, `hq-srv` | Hosts; `hq-srv` is the web server in the servers VLAN, `hq-mgmt1` an admin workstation in VLAN 99 |
 | Branch (AS65010) | `br-edge`, `br-sw`, `br-pc1`, `br-guest1` | Same roles, single uplink |
 | Monitoring | `prometheus`, `alertmanager`, `alert-webhook`, `grafana` | On the management network only |
 
@@ -45,9 +45,11 @@ All values live in `data/addressing.yml` (documentation ranges 192.0.2.0/24, 198
 - **Firewall.** nftables, default drop on `input` and `forward`. Users reach servers only on ping, TCP 53/80/443 and
   UDP 53 (ports are data in `policy:`); guests reach the internet only; servers cannot open connections to users; the
   branch's users reach only the HQ servers, over the tunnel, on the same ports. BGP and BFD are accepted only from the
-  ISP routers' addresses. See ADR 4.
+  ISP routers' addresses. Ping from the ISP side is rate-limited; the management VLAN reaches only the servers (admin
+  ports) and the internet. See ADR 4.
 - **DHCP/DNS.** dnsmasq on each edge. Each site answers its own domain (`hq.lab`, `branch.lab`) and forwards the other
-  site's domain to the other edge over the tunnel. The lab has no recursive resolver.
+  site's domain to the other edge over the tunnel. The guest VLAN is served by a second dnsmasq instance without internal
+  records. The lab has no recursive resolver.
 
 ## Control and management plane
 

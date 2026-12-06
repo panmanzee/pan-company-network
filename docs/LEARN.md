@@ -14,7 +14,7 @@ containers), where every router is real software (FRR, nftables, Linux) instead 
 | Drag a device onto the canvas | A node in `lab/company.clab.yml` |
 | Draw a cable | A line under `links:` in the same file |
 | Type config into the CLI | A file in `configs/<node>/`, mounted into the container |
-| `show ip route`, ping to check | `tests/test_lab.py` does it for you, 44 live checks |
+| `show ip route`, ping to check | `tests/test_lab.py` does it for you, 52 live checks |
 | Save the `.pkt` | `git commit` |
 
 ---
@@ -66,7 +66,8 @@ interface g0/0.10
 on a router, or the Server device's DHCP and DNS tabs.
 
 **In this repo.** `templates/dnsmasq.conf.j2` -> `configs/hq-edge/dnsmasq.conf` (one `dhcp-range` per VLAN,
-a `host-record` for `srv.hq.lab`). Hosts run `configs/hosts/dhcp.sh` (udhcpc). The edge's firewall allows
+a `host-record` for `srv.hq.lab`). The guest VLAN is served by a second dnsmasq (`templates/dnsmasq-guest.conf.j2`)
+that has no internal records, so guests get NXDOMAIN for `srv.hq.lab`. Hosts run `configs/hosts/dhcp.sh` (udhcpc). The edge's firewall allows
 UDP 67/53 and TCP 53 on the VLAN subinterfaces only (`input` chain).
 
 **Two sites, two domains.** HQ answers `hq.lab`, the branch answers `branch.lab`. Each edge forwards the other
@@ -170,8 +171,8 @@ removed by a `trap` even if you press Ctrl+C), then times how long hq-edge needs
 
 | | time until the default route uses the backup ISP |
 |---|---|
-| with BFD | 0.8 s (4 of 150 pings lost) |
-| without BFD (hold timer) | 172 s |
+| with BFD | 0.7 s (5 of 150 pings lost) |
+| without BFD (hold timer) | 170 s |
 
 Evidence: `docs/evidence/bfd-drill.txt`, `docs/evidence/bfd-drill-without-bfd.txt`. Test:
 `test_bfd_failover_when_link_stays_up`; metric `lab_bfd_peer_up` and alert `BFDSessionDown`.
@@ -290,7 +291,7 @@ timeout, a closed port (**refused**) answers at once, so waiting >= 2.5 s proves
 proves the port is open on the server itself.
 
 **In this repo.** `tests/test_lab.py` (needs the lab), `tests/test_addressing.py` and
-`tests/test_monitoring.py` (offline, run in CI).
+`tests/test_monitoring.py` and `tests/test_hygiene.py` (offline, run in CI; the hygiene test checks ports bound to localhost, pinned images and packages, firewall source filters, and that no host name or local path is committed in docs, scripts or evidence).
 
 ## 13. CI (continuous integration)
 
