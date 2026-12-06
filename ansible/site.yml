@@ -53,21 +53,32 @@
       register: frr
       changed_when: "'CHANGED' in frr.stdout"
 
-    - name: Restart dnsmasq only when its config changed
+    - name: Restart both dnsmasq instances (main + guest) only when a config changed
       ansible.builtin.shell: |
-        new=$(md5sum < /etc/dnsmasq.conf)
-        [ "$new" = "$(cat /run/dnsmasq.conf.md5 2>/dev/null)" ] && pgrep dnsmasq >/dev/null && exit 0
-        pkill dnsmasq; sleep 1; dnsmasq --conf-file=/etc/dnsmasq.conf
+        set -eu
+        new=$(cat /etc/dnsmasq.conf /etc/dnsmasq-guest.conf | md5sum)
+        [ "$new" = "$(cat /run/dnsmasq.conf.md5 2>/dev/null)" ] && kill -0 "$(cat /run/dnsmasq.pid)" && kill -0 "$(cat /run/dnsmasq-guest.pid)" && exit 0
+        pkill dnsmasq || true
+        sleep 1
+        dnsmasq --conf-file=/etc/dnsmasq.conf
+        dnsmasq --conf-file=/etc/dnsmasq-guest.conf
+        sleep 1
+        for pf in /run/dnsmasq.pid /run/dnsmasq-guest.pid; do
+          kill -0 "$(cat $pf)" || { echo "dnsmasq ($pf) is not running" >&2; exit 1; }
+        done
         echo "$new" > /run/dnsmasq.conf.md5
         echo CHANGED
       register: dns
       changed_when: "'CHANGED' in dns.stdout"
 
+    # The until-conditions also require the expected number of peers: an empty peer list must not pass.
     - name: BGP sessions are all Established
       ansible.builtin.command: vtysh -c "show bgp ipv4 unicast summary json"
       register: bgp
       changed_when: false
-      until: (bgp.stdout | from_json).peers.values() | map(attribute='state') | select('ne', 'Established') | list | length == 0
+      until: >-
+        (bgp.stdout | from_json).peers | length == expected_isp_peers
+        and (bgp.stdout | from_json).peers.values() | map(attribute='state') | select('ne', 'Established') | list | length == 0
       retries: 15
       delay: 2
 
@@ -75,7 +86,9 @@
       ansible.builtin.command: vtysh -c "show bfd peers json"
       register: bfd
       changed_when: false
-      until: (bfd.stdout | from_json) | map(attribute='status') | select('ne', 'up') | list | length == 0
+      until: >-
+        (bfd.stdout | from_json) | length == expected_isp_peers
+        and (bfd.stdout | from_json) | map(attribute='status') | select('ne', 'up') | list | length == 0
       retries: 15
       delay: 2
 

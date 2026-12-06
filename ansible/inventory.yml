@@ -8,7 +8,9 @@ all:
     edges:
       hosts:
         clab-pco-hq-edge:
+          expected_isp_peers: 2   # primary + backup uplink: BGP and BFD sessions that must be up
         clab-pco-br-edge:
+          expected_isp_peers: 1
     switches:
       hosts:
         clab-pco-hq-sw:
