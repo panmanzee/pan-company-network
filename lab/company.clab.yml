@@ -40,16 +40,25 @@ topology:
       image: prom/prometheus:v2.55.1
       binds: [../monitoring/prometheus.yml:/etc/prometheus/prometheus.yml, ../monitoring/alerts.yml:/etc/prometheus/alerts.yml]
       cmd: --config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=2h
-      ports: ["9090:9090"]
+      ports: ["127.0.0.1:9090:9090"]
+    alertmanager:
+      image: prom/alertmanager:v0.27.0
+      binds: [../monitoring/alertmanager.yml:/etc/alertmanager/alertmanager.yml]
+      cmd: --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager
+      ports: ["127.0.0.1:9093:9093"]
+    alert-webhook:
+      image: pan-frr:10.7.1
+      binds: [../monitoring/webhook.py:/webhook.py]
+      entrypoint: python3 /webhook.py
     grafana:
       image: grafana/grafana:11.3.0
-      env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_SECURITY_ADMIN_PASSWORD: lab}
+      env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:=lab}"}
       binds: [../monitoring/grafana/provisioning:/etc/grafana/provisioning, ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards]
-      ports: ["3000:3000"]
+      ports: ["127.0.0.1:3000:3000"]
     # ---- HQ (AS65010) ----
     hq-edge:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/hq-edge/frr.conf:/etc/frr/frr.conf, ../configs/hq-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/hq-edge/nftables.nft:/etc/nftables.nft, ../configs/hq-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/hq-edge/setup.sh:/setup.sh, keys:/keys, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/hq-edge/frr.conf:/etc/frr/frr.conf, ../configs/hq-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/hq-edge/nftables.nft:/etc/nftables.nft, ../configs/hq-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/hq-edge/setup.sh:/setup.sh, keys/hq-edge.key:/keys/hq-edge.key:ro, keys/br-edge.pub:/keys/br-edge.pub:ro, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
       exec: [sh /setup.sh, sh /start-exporter.sh]
     hq-sw:
       image: pan-frr:10.7.1
@@ -74,7 +83,7 @@ topology:
     # ---- Branch (AS65010) ----
     br-edge:
       image: pan-frr:10.7.1
-      binds: [../configs/daemons:/etc/frr/daemons, ../configs/br-edge/frr.conf:/etc/frr/frr.conf, ../configs/br-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/br-edge/nftables.nft:/etc/nftables.nft, ../configs/br-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/br-edge/setup.sh:/setup.sh, keys:/keys, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
+      binds: [../configs/daemons:/etc/frr/daemons, ../configs/br-edge/frr.conf:/etc/frr/frr.conf, ../configs/br-edge/vtysh.conf:/etc/frr/vtysh.conf, ../configs/br-edge/nftables.nft:/etc/nftables.nft, ../configs/br-edge/dnsmasq.conf:/etc/dnsmasq.conf, ../configs/br-edge/setup.sh:/setup.sh, keys/br-edge.key:/keys/br-edge.key:ro, keys/hq-edge.pub:/keys/hq-edge.pub:ro, ../monitoring/exporter.py:/exporter.py, ../monitoring/start-exporter.sh:/start-exporter.sh]
       exec: [sh /setup.sh, sh /start-exporter.sh]
     br-sw:
       image: pan-frr:10.7.1

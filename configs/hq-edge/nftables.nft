@@ -2,6 +2,7 @@
 flush ruleset
 define WAN = { "eth1", "eth3" }
 define VPN = "wg0"
+define ISP_PEERS = { 192.0.2.1, 192.0.2.13 }
 table inet filter {
   set internal { type ipv4_addr; flags interval; elements = { 10.0.0.0/8 } }
   chain input {
@@ -10,9 +11,12 @@ table inet filter {
     iifname "lo" accept
     iifname "eth0" accept                       # containerlab mgmt
     ip protocol icmp accept
-    iifname $WAN tcp dport 179 accept           # BGP from the ISP
-    iifname $WAN udp dport 51820 accept         # WireGuard from the peer site
+    iifname $WAN ip saddr $ISP_PEERS tcp dport 179 accept    # BGP, only from the ISP routers
+    iifname $WAN ip saddr $ISP_PEERS udp dport 3784 accept   # BFD, only from the ISP routers
+    iifname $WAN ip saddr 198.51.100.17 udp dport 51820 accept   # WireGuard, only from the other site
     iifname $VPN ip protocol ospf accept
+    iifname $VPN ip saddr 10.255.0.2 udp dport 53 accept   # DNS forwarded by the other site's edge
+    iifname $VPN ip saddr 10.255.0.2 tcp dport 53 accept
     iifname "eth2.*" udp dport { 53, 67 } accept
     iifname "eth2.*" tcp dport 53 accept
     counter drop
@@ -40,10 +44,10 @@ table inet filter {
     iifname "eth2.40" counter drop comment "voip: everything else"
     # management: may reach everything
     iifname "eth2.99" accept
-    # traffic from the other site over the tunnel: only the same service ports to the servers
-    iifname $VPN oifname "eth2.20" icmp type echo-request accept
-    iifname $VPN oifname "eth2.20" tcp dport { 53, 80, 443 } accept
-    iifname $VPN oifname "eth2.20" udp dport { 53 } accept
+    # traffic from the other site's users over the tunnel: only the same service ports to the servers
+    iifname $VPN ip saddr 10.20.10.0/24 oifname "eth2.20" icmp type echo-request accept
+    iifname $VPN ip saddr 10.20.10.0/24 oifname "eth2.20" tcp dport { 53, 80, 443 } accept
+    iifname $VPN ip saddr 10.20.10.0/24 oifname "eth2.20" udp dport { 53 } accept
     counter drop
   }
 }

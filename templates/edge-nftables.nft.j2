@@ -2,6 +2,7 @@
 flush ruleset
 define WAN = { {% for u in ups %}"{{ u.iface }}"{% if not loop.last %}, {% endif %}{% endfor %} }
 define VPN = "wg0"
+define ISP_PEERS = { {{ isp_ips | join(', ') }} }
 table inet filter {
   set internal { type ipv4_addr; flags interval; elements = { 10.0.0.0/8 } }
   chain input {
@@ -10,9 +11,12 @@ table inet filter {
     iifname "lo" accept
     iifname "eth0" accept                       # containerlab mgmt
     ip protocol icmp accept
-    iifname $WAN tcp dport 179 accept           # BGP from the ISP
-    iifname $WAN udp dport 51820 accept         # WireGuard from the peer site
+    iifname $WAN ip saddr $ISP_PEERS tcp dport 179 accept    # BGP, only from the ISP routers
+    iifname $WAN ip saddr $ISP_PEERS udp dport 3784 accept   # BFD, only from the ISP routers
+    iifname $WAN ip saddr {{ other_pub_ip }} udp dport 51820 accept   # WireGuard, only from the other site
     iifname $VPN ip protocol ospf accept
+    iifname $VPN ip saddr {{ tun_peer.ip }} udp dport 53 accept   # DNS forwarded by the other site's edge
+    iifname $VPN ip saddr {{ tun_peer.ip }} tcp dport 53 accept
     iifname "eth2.*" udp dport { 53, 67 } accept
     iifname "eth2.*" tcp dport 53 accept
     counter drop
@@ -58,10 +62,10 @@ table inet filter {
 {% endif %}
 {% endfor %}
 {% if srv_id %}
-    # traffic from the other site over the tunnel: only the same service ports to the servers
-    iifname $VPN oifname "eth2.{{ srv_id }}" icmp type echo-request accept
-    iifname $VPN oifname "eth2.{{ srv_id }}" tcp dport { {{ up.tcp | join(', ') }} } accept
-    iifname $VPN oifname "eth2.{{ srv_id }}" udp dport { {{ up.udp | join(', ') }} } accept
+    # traffic from the other site's users over the tunnel: only the same service ports to the servers
+    iifname $VPN ip saddr {{ other_users }} oifname "eth2.{{ srv_id }}" icmp type echo-request accept
+    iifname $VPN ip saddr {{ other_users }} oifname "eth2.{{ srv_id }}" tcp dport { {{ up.tcp | join(', ') }} } accept
+    iifname $VPN ip saddr {{ other_users }} oifname "eth2.{{ srv_id }}" udp dport { {{ up.udp | join(', ') }} } accept
 {% endif %}
     counter drop
   }
