@@ -1,32 +1,32 @@
 == 1. before: best default route at hq-edge (primary = isp-pe1, local-pref 200)
-BGP routing table entry for 0.0.0.0/0, version 2
+BGP routing table entry for 0.0.0.0/0, version 13
 Paths: (2 available, best #1, table default)
   Not advertised to any peer
   64500
     192.0.2.1 from 192.0.2.1 (10.255.1.1)
       Origin IGP, metric 0, localpref 200, valid, external, best (Local Pref)
-      Last update: Sat Dec  5 08:19:57 2026
+      Last update: Sun Dec  6 17:13:57 2026
   64500
     192.0.2.13 from 192.0.2.13 (10.255.1.2)
       Origin IGP, metric 0, localpref 100, valid, external
-      Last update: Sat Dec  5 08:21:44 2026
-default nhid 42 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+      Last update: Sun Dec  6 17:09:26 2026
+default nhid 55 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 == 2. start 450 pings hq-pc1 -> 203.0.113.10 (every 0.2s)
 == 3. t=10s: cut the primary uplink (isp-pe1 eth1 down)
 -- 3s later: route at hq-edge
-default nhid 46 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
+default nhid 63 via 192.0.2.13 dev eth3 proto bgp src 198.51.100.1 metric 20 
 -- NAT source seen on the backup link (isp-pe2 eth3):
-08:22:30.817148 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 40, seq 66, length 64
-08:22:30.817193 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 40, seq 66, length 64
+17:14:34.152786 IP 198.51.100.1 > 203.0.113.10: ICMP echo request, id 137, seq 70, length 64
+17:14:34.152828 IP 203.0.113.10 > 198.51.100.1: ICMP echo reply, id 137, seq 70, length 64
 -- branch still reaches HQ server over the tunnel (br-pc1 -> 10.10.20.10):
 2 packets transmitted, 2 packets received, 0% packet loss
-round-trip min/avg/max = 0.475/0.665/0.856 ms
+round-trip min/avg/max = 0.527/0.532/0.538 ms
 == 4. t=~35s: restore the primary uplink
 -- route back on the primary:
-default nhid 52 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
+default nhid 72 via 192.0.2.1 dev eth1 proto bgp src 198.51.100.1 metric 20 
 == 5. result
 --- 203.0.113.10 ping statistics ---
 450 packets transmitted, 449 packets received, 0% packet loss
-round-trip min/avg/max = 0.083/0.136/1.396 ms
-lost 1 of 450 pings, outage runs (seq ranges): [(50, 50)]
+round-trip min/avg/max = 0.094/0.167/1.170 ms
+lost 1 of 450 pings, outage runs (seq ranges): [(52, 52)]
 estimated outage per run: 0.2s

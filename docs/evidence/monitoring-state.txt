@@ -1,8 +1,10 @@
-== exporter output on hq-edge (docker exec clab-pco-hq-edge wget -qO- 127.0.0.1:9100)
+== exporter output on hq-edge (listens on the mgmt address only)
 lab_bgp_peer_up{peer="192.0.2.1",description="isp-pe1",remote_as="64500"} 1
 lab_bgp_prefixes_received{peer="192.0.2.1"} 1
 lab_bgp_peer_up{peer="192.0.2.13",description="isp-pe2",remote_as="64500"} 1
 lab_bgp_prefixes_received{peer="192.0.2.13"} 1
+lab_bfd_peer_up{peer="192.0.2.13"} 1
+lab_bfd_peer_up{peer="192.0.2.1"} 1
 lab_ospf_neighbors_full 1
 lab_interface_up{interface="eth2.10"} 1
 lab_interface_up{interface="eth2.20"} 1
@@ -11,16 +13,25 @@ lab_interface_up{interface="eth2.40"} 1
 lab_interface_up{interface="eth2.99"} 1
 lab_interface_up{interface="wg0"} 1
 lab_interface_up{interface="eth1"} 1
-lab_interface_up{interface="eth3"} 1
 lab_interface_up{interface="eth2"} 1
-lab_wireguard_handshake_age_seconds{interface="wg0",peer="KD8BbkYr"} 9
-lab_exporter_scrape_timestamp_seconds 1796459173
+lab_interface_up{interface="eth3"} 1
+lab_wireguard_handshake_age_seconds{interface="wg0",peer="KD8BbkYr"} 4
+lab_exporter_scrape_timestamp_seconds 1796577848
+
+== same exporter on the data-plane address of isp-pe1 (must fail)
+wget: can't connect to remote host (192.0.2.1): Connection refused
+no answer: exporter is not on 192.0.2.1
 
 == Prometheus targets
-br-edge http://clab-pco-br-edge:9100/metrics up
-hq-edge http://clab-pco-hq-edge:9100/metrics up
-isp-pe1 http://clab-pco-isp-pe1:9100/metrics up
-isp-pe2 http://clab-pco-isp-pe2:9100/metrics up
+   hq-edge http://clab-pco-hq-edge:9100/metrics up
+   br-edge http://clab-pco-br-edge:9100/metrics up
+   isp-pe1 http://clab-pco-isp-pe1:9100/metrics up
+   isp-pe2 http://clab-pco-isp-pe2:9100/metrics up
+
+== Prometheus -> Alertmanager
+{"status":"success","data":{"activeAlertmanagers":[{"url":"http://clab-pco-alertmanager:9093/api/v2/alerts"}],"droppedAlertmanagers":[]}}
+== Alertmanager status
+  cluster: ready
 
 == Grafana provisioned dashboard (GET /api/search)
 [{"id":1,"uid":"pco-net","title":"Company network","uri":"db/company-network","url":"/d/pco-net/company-network","slug":"","type":"dash-db","tags":["pan-company-network"],"isStarred":false,"sortMeta":0,"isDeleted":false}]

@@ -1,34 +1,104 @@
-[WARNING]: No inventory was parsed, only implicit localhost is available
-[WARNING]: provided hosts list is empty, only localhost is available. Note that the implicit localhost does not match 'all'
+== drift: delete the whole firewall on hq-edge, remove VLAN 10 from a switch port on hq-sw
+$ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # run 1 (repairs the drift)
 
-PLAY [Apply company edge configs] **********************************************
+PLAY [Rendered configs are in sync with data/addressing.yml] *******************
 
-TASK [Rendered configs match data/addressing.yml] ******************************
+TASK [Render check] ************************************************************
 ok: [localhost]
+
+PLAY [Access switches (VLAN-aware bridge)] *************************************
+
+TASK [Apply bridge/VLAN config (setup.sh is idempotent)] ***********************
+ok: [clab-pco-br-sw]
+changed: [clab-pco-hq-sw]
+
+PLAY [Edge routers (firewall, routing, DHCP/DNS)] ******************************
 
 TASK [Syntax-check firewall/NAT ruleset] ***************************************
-ok: [localhost] => (item=hq-edge)
-ok: [localhost] => (item=br-edge)
+ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
 TASK [Apply firewall/NAT ruleset (atomic replace)] *****************************
-changed: [localhost] => (item=hq-edge)
-changed: [localhost] => (item=br-edge)
+changed: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
 
-TASK [Apply FRR config (frr-reload only pushes the diff)] **********************
-changed: [localhost] => (item=hq-edge)
-changed: [localhost] => (item=br-edge)
+TASK [Apply FRR config (frr-reload only pushes the difference)] ****************
+ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
-TASK [Restart dnsmasq (DHCP/DNS)] **********************************************
-changed: [localhost] => (item=hq-edge)
-changed: [localhost] => (item=br-edge)
+TASK [Restart dnsmasq only when its config changed] ****************************
+ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
-TASK [Read BGP state] **********************************************************
-ok: [localhost] => (item=hq-edge)
-ok: [localhost] => (item=br-edge)
+TASK [BGP sessions are all Established] ****************************************
+ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
 
-TASK [Read OSPF neighbors over the tunnel] *************************************
-ok: [localhost]
+TASK [BFD sessions are all up] *************************************************
+ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
+
+PLAY [Site tunnel] *************************************************************
+
+TASK [OSPF neighbor over the tunnel is Full] ***********************************
+ok: [clab-pco-hq-edge]
 
 PLAY RECAP *********************************************************************
-localhost                  : ok=7    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-br-edge           : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-br-sw             : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-hq-edge           : ok=7    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-hq-sw             : ok=1    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
+
+$ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # run 2 (nothing left to do)
+
+PLAY [Rendered configs are in sync with data/addressing.yml] *******************
+
+TASK [Render check] ************************************************************
+ok: [localhost]
+
+PLAY [Access switches (VLAN-aware bridge)] *************************************
+
+TASK [Apply bridge/VLAN config (setup.sh is idempotent)] ***********************
+ok: [clab-pco-br-sw]
+ok: [clab-pco-hq-sw]
+
+PLAY [Edge routers (firewall, routing, DHCP/DNS)] ******************************
+
+TASK [Syntax-check firewall/NAT ruleset] ***************************************
+ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
+
+TASK [Apply firewall/NAT ruleset (atomic replace)] *****************************
+ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
+
+TASK [Apply FRR config (frr-reload only pushes the difference)] ****************
+ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
+
+TASK [Restart dnsmasq only when its config changed] ****************************
+ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
+
+TASK [BGP sessions are all Established] ****************************************
+ok: [clab-pco-hq-edge]
+ok: [clab-pco-br-edge]
+
+TASK [BFD sessions are all up] *************************************************
+ok: [clab-pco-br-edge]
+ok: [clab-pco-hq-edge]
+
+PLAY [Site tunnel] *************************************************************
+
+TASK [OSPF neighbor over the tunnel is Full] ***********************************
+ok: [clab-pco-hq-edge]
+
+PLAY RECAP *********************************************************************
+clab-pco-br-edge           : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-br-sw             : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-hq-edge           : ok=7    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+clab-pco-hq-sw             : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
