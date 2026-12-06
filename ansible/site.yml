@@ -1,59 +1,90 @@
-# Push the rendered edge configs into the running lab and verify the result.
-# Run on the lab host:  ansible-playbook ansible/site.yml
-# Configs are rendered from data/addressing.yml (scripts/render.py) and bind-mounted into the
-# containers, so this play is the "apply + verify" step: atomic nftables replace, FRR diff reload,
-# dnsmasq restart, then BGP/OSPF health assertions.
-- name: Apply company edge configs
+# Apply the rendered configs to the running lab and verify the result.
+# Run on the lab host from the repo root:
+#   ansible-playbook -i ansible/inventory.yml ansible/site.yml
+# Configs are rendered from data/addressing.yml (scripts/render.py) and bind-mounted into the containers.
+# This play re-applies them and reports "changed" only when the device state really differs:
+# a second run on an unchanged lab must show changed=0.
+- name: Rendered configs are in sync with data/addressing.yml
   hosts: localhost
+  connection: local
   gather_facts: false
-  vars:
-    edges: [hq-edge, br-edge]
   tasks:
-    - name: Rendered configs match data/addressing.yml
+    - name: Render check
       ansible.builtin.command: python3 scripts/render.py --check
       args: {chdir: "{{ playbook_dir }}/.."}
       changed_when: false
 
+- name: Access switches (VLAN-aware bridge)
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: Apply bridge/VLAN config (setup.sh is idempotent)
+      ansible.builtin.shell: |
+        before=$(bridge vlan show | md5sum)
+        sh /setup.sh
+        after=$(bridge vlan show | md5sum)
+        [ "$before" = "$after" ] || echo CHANGED
+      register: sw
+      changed_when: "'CHANGED' in sw.stdout"
+
+- name: Edge routers (firewall, routing, DHCP/DNS)
+  hosts: edges
+  gather_facts: false
+  tasks:
     - name: Syntax-check firewall/NAT ruleset
-      community.docker.docker_container_exec:
-        container: "clab-pco-{{ item }}"
-        command: nft -c -f /etc/nftables.nft
-      loop: "{{ edges }}"
+      ansible.builtin.command: nft -c -f /etc/nftables.nft
       changed_when: false
 
     - name: Apply firewall/NAT ruleset (atomic replace)
-      community.docker.docker_container_exec:
-        container: "clab-pco-{{ item }}"
-        command: nft -f /etc/nftables.nft
-      loop: "{{ edges }}"
+      ansible.builtin.shell: |
+        before=$(nft -s list ruleset | md5sum)
+        nft -f /etc/nftables.nft
+        after=$(nft -s list ruleset | md5sum)
+        [ "$before" = "$after" ] || echo CHANGED
+      register: nft
+      changed_when: "'CHANGED' in nft.stdout"
 
-    - name: Apply FRR config (frr-reload only pushes the diff)
-      community.docker.docker_container_exec:
-        container: "clab-pco-{{ item }}"
-        command: python3 /usr/lib/frr/frr-reload.py --reload /etc/frr/frr.conf
-      loop: "{{ edges }}"
+    - name: Apply FRR config (frr-reload only pushes the difference)
+      ansible.builtin.shell: |
+        before=$(vtysh -c 'show running-config' | md5sum)
+        python3 /usr/lib/frr/frr-reload.py --reload /etc/frr/frr.conf > /tmp/frr-reload.log 2>&1 || { cat /tmp/frr-reload.log; exit 1; }
+        after=$(vtysh -c 'show running-config' | md5sum)
+        [ "$before" = "$after" ] || echo CHANGED
+      register: frr
+      changed_when: "'CHANGED' in frr.stdout"
 
-    - name: Restart dnsmasq (DHCP/DNS)
-      community.docker.docker_container_exec:
-        container: "clab-pco-{{ item }}"
-        command: sh -c "pkill dnsmasq; sleep 1; dnsmasq --conf-file=/etc/dnsmasq.conf"
-      loop: "{{ edges }}"
+    - name: Restart dnsmasq only when its config changed
+      ansible.builtin.shell: |
+        new=$(md5sum < /etc/dnsmasq.conf)
+        [ "$new" = "$(cat /run/dnsmasq.conf.md5 2>/dev/null)" ] && pgrep dnsmasq >/dev/null && exit 0
+        pkill dnsmasq; sleep 1; dnsmasq --conf-file=/etc/dnsmasq.conf
+        echo "$new" > /run/dnsmasq.conf.md5
+        echo CHANGED
+      register: dns
+      changed_when: "'CHANGED' in dns.stdout"
 
-    - name: Read BGP state
-      community.docker.docker_container_exec:
-        container: "clab-pco-{{ item }}"
-        command: vtysh -c "show bgp ipv4 unicast summary json"
-      loop: "{{ edges }}"
+    - name: BGP sessions are all Established
+      ansible.builtin.command: vtysh -c "show bgp ipv4 unicast summary json"
       register: bgp
       changed_when: false
       until: (bgp.stdout | from_json).peers.values() | map(attribute='state') | select('ne', 'Established') | list | length == 0
       retries: 15
       delay: 2
 
-    - name: Read OSPF neighbors over the tunnel
-      community.docker.docker_container_exec:
-        container: clab-pco-hq-edge
-        command: vtysh -c "show ip ospf neighbor json"
+    - name: BFD sessions are all up
+      ansible.builtin.command: vtysh -c "show bfd peers json"
+      register: bfd
+      changed_when: false
+      until: (bfd.stdout | from_json) | map(attribute='status') | select('ne', 'up') | list | length == 0
+      retries: 15
+      delay: 2
+
+- name: Site tunnel
+  hosts: clab-pco-hq-edge
+  gather_facts: false
+  tasks:
+    - name: OSPF neighbor over the tunnel is Full
+      ansible.builtin.command: vtysh -c "show ip ospf neighbor json"
       register: ospf
       changed_when: false
       until: "'Full' in ospf.stdout"
