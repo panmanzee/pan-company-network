@@ -3,6 +3,8 @@
 # ping the internet from an HQ user, cut the primary uplink, measure loss, restore it.
 set -u
 x() { docker exec "clab-pco-$1" sh -c "$2"; }
+# if the drill is interrupted, always put the primary link back
+trap 'x isp-pe1 "ip link set eth1 up" >/dev/null 2>&1 || true' EXIT
 INT=0.2; COUNT=450          # 450 pings every 0.2 s = 90 s
 echo "== 1. before: best default route at hq-edge (primary = isp-pe1, local-pref 200)"
 x hq-edge "vtysh -c 'show ip bgp 0.0.0.0/0' | sed -n 1,12p; ip route show default"

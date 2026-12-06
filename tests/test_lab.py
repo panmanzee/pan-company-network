@@ -1,7 +1,7 @@
 """Live lab validation. Runs on the lab host (PC WSL) against containerlab "pco":
     pytest -v tests/test_lab.py      (skipped automatically when the lab is not running)
 Each test asks the network a question through `docker exec` and checks the answer."""
-import json, shutil, subprocess, time
+import json, os, re, shutil, subprocess, time
 import pytest
 
 def _running():
@@ -10,9 +10,18 @@ def _running():
     r = subprocess.run(["docker", "ps", "-q", "-f", "name=clab-pco-hq-edge"], capture_output=True, text=True)
     return bool(r.stdout.strip())
 
-pytestmark = pytest.mark.skipif(not _running(), reason="lab pco not running")
+# LAB_REQUIRED=1 (set by scripts/validate.sh): a missing lab is a failure, never a silent skip.
+REQUIRED = os.environ.get("LAB_REQUIRED") == "1"
+pytestmark = pytest.mark.skipif(not REQUIRED and not _running(), reason="lab pco not running (set LAB_REQUIRED=1 to fail instead)")
+
+@pytest.fixture(autouse=True)
+def lab_must_be_up():
+    if REQUIRED:
+        assert _running(), "LAB_REQUIRED=1 but containerlab pco is not running"
 
 def sh(node, cmd, timeout=30):
+    if REQUIRED and not shutil.which("docker"):
+        pytest.fail("docker not found")
     r = subprocess.run(["docker", "exec", f"clab-pco-{node}", "sh", "-c", cmd],
                        capture_output=True, text=True, timeout=timeout)
     return r.returncode, r.stdout + r.stderr
@@ -39,6 +48,13 @@ def test_hq_edge_gets_only_default_from_isp():
     rib = vtysh_json("hq-edge", f"show bgp ipv4 unicast neighbors 192.0.2.1 routes")
     assert list(rib["routes"]) == ["0.0.0.0/0"]
 
+@pytest.mark.parametrize("node,peer", [("hq-edge", "192.0.2.1"), ("hq-edge", "192.0.2.13"), ("br-edge", "192.0.2.5")])
+def test_bfd_session_up(node, peer):
+    def up():
+        peers = vtysh_json(node, "show bfd peers")
+        return any(p["peer"] == peer and p["status"] == "up" for p in peers)
+    assert wait(up)
+
 def test_ospf_over_tunnel_full():
     assert wait(lambda: any(n[0]["nbrState"].startswith("Full") for n in
                             vtysh_json("hq-edge", "show ip ospf neighbor")["neighbors"].values()))
@@ -54,6 +70,13 @@ def test_dhcp_lease(host, net):
 
 def test_dns_internal_name():
     assert "10.10.20.10" in sh("hq-pc1", "nslookup srv.hq.lab 10.10.10.1")[1]
+
+def test_branch_resolves_hq_name_over_tunnel():
+    """br-edge forwards hq.lab to hq-edge through the WireGuard tunnel."""
+    assert "10.10.20.10" in sh("br-pc1", "nslookup srv.hq.lab 10.20.10.1")[1]
+
+def test_hq_resolves_branch_name_over_tunnel():
+    assert "10.20.10.1" in sh("hq-pc1", "nslookup br-edge.branch.lab 10.10.10.1")[1]
 
 @pytest.mark.parametrize("host", ["hq-pc1", "hq-guest1", "br-pc1", "br-guest1", "hq-srv"])
 def test_internet_reachable(host):
@@ -99,20 +122,35 @@ def lease(host):
 def test_users_allowed_ports_to_servers(port):
     assert "hq-srv-ok" in sh("hq-pc1", f"wget -qO- -T 3 http://10.10.20.10:{port}")[1]
 
-def test_users_blocked_port_to_servers():
-    """8080 is open on the server but not in the policy: the firewall must drop it (timeout, not refused)."""
-    rc, out = sh("hq-pc1", "wget -qO- -T 3 http://10.10.20.10:8080")
-    assert "hq-srv-ok" not in out and "refused" not in out.lower()
+def fetch(host, url, timeout=3):
+    """(rc, seconds, output). A DROP shows up as a full timeout; a REJECT/closed port fails at once."""
+    t0 = time.time()
+    rc, out = sh(host, f"wget -qO- -T {timeout} {url}")
+    return rc, time.time() - t0, out
 
-def test_branch_blocked_port_to_servers_over_tunnel():
-    assert "hq-srv-ok" not in sh("br-pc1", "wget -qO- -T 3 http://10.10.20.10:8080")[1]
+def test_port_8080_is_open_on_the_server_itself():
+    """Control: the server answers on 8080 from the edge router (no firewall in between), so a failure from a user is the firewall."""
+    assert "hq-srv-ok" in sh("hq-edge", "wget -qO- -T 3 http://10.10.20.10:8080")[1]
+
+@pytest.mark.parametrize("host", ["hq-pc1", "br-pc1"])
+def test_blocked_port_is_dropped_not_refused(host):
+    rc, secs, out = fetch(host, "http://10.10.20.10:8080")
+    assert rc != 0 and "hq-srv-ok" not in out
+    assert secs >= 2.5, f"failed after {secs:.1f}s: that is a refusal (RST/ICMP), the firewall must silently drop"
 
 def test_servers_cannot_start_connections_to_users():
     assert not ping("hq-srv", lease("hq-pc1"), count=1)
 
-def test_firewall_counters_show_drops():
+def drop_counter():
     out = sh("hq-edge", "nft list chain inet filter forward")[1]
-    assert 'comment "users: everything else"' in out and "counter packets" in out
+    m = re.search(r'counter packets (\d+) bytes \d+ drop comment "users: everything else"', out)
+    assert m, out
+    return int(m.group(1))
+
+def test_firewall_counters_show_drops():
+    before = drop_counter()
+    fetch("hq-pc1", "http://10.10.20.10:8080")          # generates dropped packets (TCP SYN retries)
+    assert drop_counter() > before
 
 # ---- monitoring ----
 def prom(query):
@@ -128,7 +166,30 @@ def test_prometheus_sees_both_hq_uplinks_established():
 
 def test_grafana_dashboard_provisioned():
     import urllib.request
-    assert "Company network" in urllib.request.urlopen("http://localhost:3000/api/search?query=Company", timeout=5).read().decode()
+    def found():
+        try:   # Grafana resets connections for a while after start
+            return "Company network" in urllib.request.urlopen("http://localhost:3000/api/search?query=Company", timeout=5).read().decode()
+        except OSError:
+            return False
+    assert wait(found, tries=30, delay=2)
+
+def webhook_log():
+    return sh("alert-webhook", "cat /tmp/alerts.jsonl 2>/dev/null; true")[1]
+
+def test_alertmanager_delivers_alert_to_webhook():
+    """Shut the backup BGP session: Prometheus fires BGPSessionDown, Alertmanager POSTs it to the webhook receiver."""
+    neigh = "vtysh -c 'conf t' -c 'router bgp 65010' -c '{}neighbor 192.0.2.13 shutdown'"
+    try:
+        sh("hq-edge", neigh.format(""))
+        assert wait(lambda: '"status": "firing", "alertname": "BGPSessionDown", "node": "hq-edge"' in webhook_log(), tries=30, delay=2)
+    finally:
+        sh("hq-edge", neigh.format("no "))
+    assert wait(lambda: '"status": "resolved", "alertname": "BGPSessionDown", "node": "hq-edge"' in webhook_log(), tries=40, delay=2)
+
+def test_exporter_listens_on_mgmt_address_only():
+    """The ISP exporter must not answer on its data-plane address (192.0.2.1) - only on the mgmt network."""
+    assert sh("hq-edge", "wget -qO- -T 3 http://192.0.2.1:9100/metrics")[0] != 0
+    assert sh("prometheus", "wget -qO- -T 3 http://clab-pco-isp-pe1:9100/metrics")[0] == 0
 
 # ---- dual ISP failover (keep last: it takes the primary link down and puts it back) ----
 def default_via(node="hq-edge"):
@@ -145,3 +206,21 @@ def test_failover_to_backup_isp_and_back():
         sh("isp-pe1", "ip link set eth1 up")
     assert wait(lambda: "via 192.0.2.1 " in default_via(), tries=20, delay=1)
     assert wait(lambda: ping("hq-pc1", "203.0.113.10", count=2), tries=5, delay=1)
+
+def test_bfd_failover_when_link_stays_up():
+    """Gray failure: isp-pe1 eth1 stays UP but drops everything. BFD must notice in seconds (BGP alone needs its 180 s hold timer)."""
+    block = ("nft add table inet drill; nft add chain inet drill i '{ type filter hook input priority -300; }'; "
+             "nft add chain inet drill o '{ type filter hook output priority -300; }'; "
+             "nft add rule inet drill i iifname eth1 drop; nft add rule inet drill o oifname eth1 drop")
+    assert "via 192.0.2.1 " in default_via()
+    try:
+        t0 = time.time()
+        assert sh("isp-pe1", block)[0] == 0
+        assert wait(lambda: "via 192.0.2.13 " in default_via(), tries=100, delay=0.1), "no failover within 10 s"
+        elapsed = time.time() - t0
+        assert "UP" in sh("isp-pe1", "ip -br link show eth1")[1]       # the interface never went down
+        assert elapsed < 8, f"failover took {elapsed:.1f}s"
+        assert wait(lambda: ping("hq-pc1", "203.0.113.10", count=2), tries=5, delay=1)
+    finally:
+        sh("isp-pe1", "nft delete table inet drill")
+    assert wait(lambda: "via 192.0.2.1 " in default_via(), tries=60, delay=2)
