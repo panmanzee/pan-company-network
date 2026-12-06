@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tiny Prometheus exporter that runs inside every router container (port 9100).
 Reads the real state: BGP/OSPF from FRR (vtysh json), links from `ip`, tunnel from `wg`."""
-import json, re, subprocess, time
+import json, os, re, subprocess, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 
@@ -30,6 +30,10 @@ def metrics():
         add("lab_bgp_peer_up", int(p.get("state") == "Established"),
             peer=peer, description=p.get("desc", ""), remote_as=p.get("remoteAs", ""))
         add("lab_bgp_prefixes_received", p.get("pfxRcd", 0), peer=peer)
+
+    bfd = vty("show bfd peers")
+    for p in bfd if isinstance(bfd, list) else []:
+        add("lab_bfd_peer_up", int(p.get("status") == "up"), peer=p.get("peer", ""))
 
     nbrs = vty("show ip ospf neighbor").get("neighbors", {})
     add("lab_ospf_neighbors_full",
@@ -65,5 +69,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def mgmt_ip():
+    """Listen only on the management address (eth0): the exporter must not answer on data-plane links."""
+    try:
+        for link in json.loads(run("ip", "-j", "-4", "addr", "show", "eth0") or "[]"):
+            for a in link.get("addr_info", []):
+                return a["local"]
+    except ValueError:
+        pass
+    return "127.0.0.1"
+
+
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 9100), Handler).serve_forever()
+    HTTPServer((os.environ.get("EXPORTER_BIND") or mgmt_ip(), 9100), Handler).serve_forever()

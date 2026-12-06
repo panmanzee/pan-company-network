@@ -54,3 +54,17 @@ tests:
           - exp_labels: {severity: warning, node: br-edge, interface: wg0, peer: abcd1234}
             exp_annotations:
               summary: "br-edge: WireGuard handshake older than 5 minutes"
+  - interval: 5s
+    input_series:
+      - series: 'lab_bfd_peer_up{node="hq-edge",peer="192.0.2.1"}'
+        values: "1x4 0x10"
+    alert_rule_test:
+      - eval_time: 15s
+        alertname: BFDSessionDown
+        exp_alerts: []
+      - eval_time: 45s
+        alertname: BFDSessionDown
+        exp_alerts:
+          - exp_labels: {severity: critical, node: hq-edge, peer: 192.0.2.1}
+            exp_annotations:
+              summary: "hq-edge: BFD session to 192.0.2.1 is down (link health lost, BGP is torn down)"
