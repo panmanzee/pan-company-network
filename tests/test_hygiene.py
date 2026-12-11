@@ -110,7 +110,9 @@ def test_no_private_keys_or_personal_paths_committed():
     bad = re.compile(r"PRIVATE KEY|ghp_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|" + "|".join(personal))
     skip_dirs = {".git", "__pycache__", ".pytest_cache", ".ansible", ".venv", "keys", "secrets"}
     binary = {".png", ".gif", ".mp4", ".jpg", ".key", ".pub"}
-    for p in sorted(ROOT.rglob("*")):
+    import subprocess
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0")
+    for p in sorted(ROOT / f for f in tracked if f):   # tracked files only: CI downloads tool binaries into the checkout
         rel = p.relative_to(ROOT).parts
         if (p.name == "test_hygiene.py" or not p.is_file() or p.suffix in binary
                 or skip_dirs & set(rel) or rel[0].startswith("clab-")):
