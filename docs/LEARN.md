@@ -339,7 +339,7 @@ webhook URL. The URL is a secret like a password: **never write it into a file t
 **BFD alert.** `BFDSessionDown` fires when a BFD session is down for 5 s (section 7).
 
 **Security notes.** Prometheus, Alertmanager and Grafana are published only on `127.0.0.1` of the lab host, the
-Grafana admin password is read from the `GRAFANA_ADMIN_PASSWORD` environment variable (default `lab`, lab only), and
+Grafana admin password is read from the `GRAFANA_ADMIN_PASSWORD` environment variable (`lab.sh up` generates a random one into `lab/secrets/` when it is unset), and
 the exporter listens only on each router's management address, not on the links to the ISP.
 
 ## 15. Containerlab

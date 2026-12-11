@@ -11,7 +11,7 @@ trap 'echo "collect_evidence.sh FAILED at step: $STEP (exit $?)" >&2' ERR
 
 # Host name and checkout path are taken from this machine at run time, never written into the repo.
 HOST=$(hostname)
-scrub() { sed -i "s#$PWD#<repo>#g; s#$HOST#lab-host#g" "$E"/*.txt; }
+scrub() { sed -i "s#$PWD#<repo>#g; s#$HOST#lab-host#g; s#${VIRTUAL_ENV:-/nonexistent-venv}#<venv>#g" "$E"/*.txt; }
 
 run() {  # run <step name> <output file> <command...>: output goes to the evidence file, a failure names the step
   STEP=$1; local out=$2; shift 2

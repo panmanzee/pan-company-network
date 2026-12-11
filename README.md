@@ -16,10 +16,11 @@ step with the real expected output). [docs/DESIGN.md](docs/DESIGN.md) is the arc
 
 > **At a glance**
 > - **0.7 s** failover to the backup ISP when a link stays up but silently drops traffic (BFD); the same failure takes **170 s** without it (BGP hold timer). Measured by `scripts/drill_bfd.sh`.
-> - **75 automated tests, 0 skipped** on a fresh deploy (52 against the live lab, 23 offline in CI), plus promtool unit tests for every alert rule.
+> - **75 test cases (55 test functions, parametrized), 0 skipped** in the recorded fresh deploy (52 cases against the live lab, 23 offline in CI), plus promtool unit tests for every alert rule. Four offline webhook tests were added after that run (79 cases now).
 > - **Idempotent Ansible break/fix**: wipe the HQ firewall, tests fail, one playbook run repairs it (`changed=1` on the broken device), the next run reports `changed=0`.
 
 ![ci](https://github.com/panmanzee/pan-company-network/actions/workflows/ci.yml/badge.svg)
+CI runs the data, render-drift, lint, promtool/amtool, Ansible syntax and offline unit checks; the live-lab tests run on the lab host only and are skipped in CI.
 
 ![Grafana dashboard of the running lab](docs/img/grafana-dashboard.png)
 
@@ -103,7 +104,7 @@ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # re-apply configs 
 ```
 
 Prometheus <http://127.0.0.1:9090>, Alertmanager <http://127.0.0.1:9093>, Grafana <http://127.0.0.1:3000>
-(admin password: `GRAFANA_ADMIN_PASSWORD`; the default `lab` is a deliberate lab-only value, safe only because the port is bound to `127.0.0.1`: set the variable before `up` on any shared host. `tests/test_hygiene.py` allows exactly this one default).
+(user `admin`; the password is `GRAFANA_ADMIN_PASSWORD` if set before `up`, otherwise a random one that `lab.sh up` generates and stores in `lab/secrets/grafana-admin-password`; `tests/test_hygiene.py` allows no password literal in the topology).
 
 ## Layout
 
@@ -133,6 +134,9 @@ scripts/              lab.sh, validate.sh, drill_*.sh, collect_evidence.sh, prom
 - **Failover**: the cable-cut case and the silent-failure case (BFD) are both tested. Only HQ is dual-homed.
 - **Not done**: a VoIP host (the VLAN exists), GRE fallback (not needed because WireGuard worked in the WSL kernel), Terraform, image digests pinned (`pan-frr` and the base images use version tags).
 - **Real vs simplified**: real routing software (FRR), real Linux kernel forwarding, firewall, NAT and WireGuard; packets are really captured on the wire. Simplified: the ISP is two routers, "the internet" is one web server, addresses are documentation/private ranges, Grafana allows anonymous read-only access (bound to localhost).
-- Live-lab tests run on the lab host only. CI runs the data, render-drift, lint, promtool/amtool, Ansible syntax and
-  offline unit checks; the live tests skip there.
+- Grafana has no built-in default password: `scripts/lab.sh up` uses `GRAFANA_ADMIN_PASSWORD` if set, otherwise it generates a random one once and keeps it in `lab/secrets/grafana-admin-password` (mode 600, git-ignored). Containerlab's `${VAR}` expansion has no required-variable check, so running `containerlab deploy` directly without the variable leaves Grafana with an empty password setting: use `lab.sh up`.
 - All addresses are documentation/private ranges. This is a lab, not a production network.
+
+## License
+
+[MIT](LICENSE)

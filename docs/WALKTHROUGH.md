@@ -42,7 +42,7 @@ hq-pc1, hq-pc2, hq-guest1, hq-srv; Branch: br-edge, br-sw, br-pc1, br-guest1; mo
 
 The WireGuard keys are created the first time, into `lab/keys/` (mode 600, git-ignored), and reused by later runs;
 `./scripts/lab.sh rekey` replaces them. Prometheus (9090), Alertmanager (9093) and Grafana (3000) are published on
-`127.0.0.1` of the lab host only. To change the Grafana admin password: `export GRAFANA_ADMIN_PASSWORD=...` before `up`.
+`127.0.0.1` of the lab host only. The Grafana admin password is `GRAFANA_ADMIN_PASSWORD` if you export it before `up`; otherwise `up` generates one in `lab/secrets/grafana-admin-password`.
 Open `docker ps` or `containerlab inspect -t lab/company.clab.yml` any time to see them.
 
 ## 3. Hosts get an address, a gateway and DNS (VLANs + DHCP + DNS)
@@ -287,7 +287,7 @@ make it drop everything while staying up (BFD), and check that the internet stil
 
 - Prometheus: <http://localhost:9090> (Status -> Targets, Alerts)
 - Alertmanager: <http://localhost:9093>
-- Grafana: <http://localhost:3000> (anonymous viewer; admin password from `GRAFANA_ADMIN_PASSWORD`, default `lab`).
+- Grafana: <http://localhost:3000> (anonymous viewer; admin password from `GRAFANA_ADMIN_PASSWORD` or `lab/secrets/grafana-admin-password`).
   The dashboard "Company network" is provisioned from `monitoring/grafana/dashboards/lab.json`.
 
 ![Grafana dashboard](img/grafana-dashboard.png)

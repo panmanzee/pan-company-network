@@ -12,7 +12,8 @@ table inet filter {
     iifname $WAN icmp type echo-request counter drop comment "wan ping over the limit"
     ct state established,related accept
     iifname "lo" accept
-    iifname "eth0" accept                       # containerlab mgmt
+    # eth0 is the containerlab management interface (out-of-band: Prometheus scrapes the exporter here); it is not a data-plane link
+    iifname "eth0" accept                    # containerlab mgmt
     iifname != $WAN ip protocol icmp accept
     iifname $WAN ip saddr $ISP_PEERS tcp dport 179 accept    # BGP, only from the ISP routers
     iifname $WAN ip saddr $ISP_PEERS udp dport 3784 accept   # BFD, only from the ISP routers

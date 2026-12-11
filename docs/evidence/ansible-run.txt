@@ -1,6 +1,6 @@
 == drift: delete the whole firewall on hq-edge, remove VLAN 10 from a switch port on hq-sw
 $ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # run 1 (repairs the drift)
-/root/pco-venv/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+<venv>/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
   from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Rendered configs are in sync with data/addressing.yml] *******************
@@ -54,7 +54,7 @@ localhost                  : ok=1    changed=0    unreachable=0    failed=0    s
 
 
 $ ansible-playbook -i ansible/inventory.yml ansible/site.yml   # run 2 (nothing left to do)
-/root/pco-venv/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+<venv>/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
   from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Rendered configs are in sync with data/addressing.yml] *******************

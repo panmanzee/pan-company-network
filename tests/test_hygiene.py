@@ -20,15 +20,15 @@ def test_edges_mount_only_their_own_wireguard_files():
         assert all(k.endswith(":ro") for k in keys)
 
 
-def test_grafana_password_is_an_overridable_local_only_default():
-    """The default `lab` is deliberate: Grafana is published on 127.0.0.1 only (checked above). It must stay
-    overridable and must be the only password-like literal in the topology, so a new one cannot slip in unnoticed."""
+def test_grafana_password_comes_from_the_environment_with_no_default():
+    """No password literal and no default in the topology: scripts/lab.sh generates one when the variable is unset."""
     pw = nodes["grafana"]["env"]["GF_SECURITY_ADMIN_PASSWORD"]
-    assert pw == "${GRAFANA_ADMIN_PASSWORD:=lab}"
+    assert pw == "${GRAFANA_ADMIN_PASSWORD}"
     assert all(p.startswith("127.0.0.1:") for p in nodes["grafana"]["ports"])
+    assert "GRAFANA_ADMIN_PASSWORD" in (ROOT / "scripts/lab.sh").read_text()
     text = (ROOT / "lab/company.clab.yml").read_text()
     literals = re.findall(r"(?i)\w*(?:password|passwd|secret|token)\w*\"?\s*[:=]\s*\"?([^\s\",]+)", text)
-    assert literals == ["${GRAFANA_ADMIN_PASSWORD:=lab}"], literals
+    assert literals == ["${GRAFANA_ADMIN_PASSWORD}"], literals
 
 
 def test_every_image_is_pinned_by_digest():
@@ -46,8 +46,9 @@ def test_apk_packages_are_pinned():
     assert pkgs and all(re.fullmatch(r"[a-z0-9-]+=\S+", p) for p in pkgs), pkgs
 
 
-def test_exporter_does_not_bind_all_interfaces():
-    assert "0.0.0.0" not in (ROOT / "monitoring/exporter.py").read_text()
+def test_exporter_and_webhook_do_not_bind_all_interfaces():
+    for f in ("exporter.py", "webhook.py"):
+        assert "0.0.0.0" not in (ROOT / "monitoring" / f).read_text()
 
 
 def test_workflow_is_least_privilege_and_pinned():
@@ -101,17 +102,20 @@ def test_guest_dns_has_no_internal_records_and_the_main_instance_skips_the_guest
 
 
 def test_no_private_keys_or_personal_paths_committed():
-    """Published files (docs, evidence, scripts, tests, workflows) carry no secrets, host names or local paths.
+    """Tracked text files (docs, evidence, scripts, configs, tests, workflows) carry no secrets, host names or local paths.
     The host name and checkout path are read at run time, so nothing personal has to be written into this file."""
     import socket
     host = socket.gethostname()
-    personal = [re.escape(str(ROOT)), "/root/net/", "DESKTOP-[A-Z0-9]{7}"] + ([re.escape(host)] if len(host) >= 8 else [])
+    personal = [re.escape(str(ROOT)), "/root/", "/home/[a-z][a-z0-9_-]*/", "[A-Za-z]:\\\\Users\\\\", "DESKTOP-[A-Z0-9]{7}"] + ([re.escape(host)] if len(host) >= 8 else [])
     bad = re.compile(r"PRIVATE KEY|ghp_[A-Za-z0-9]{20}|AKIA[0-9A-Z]{16}|" + "|".join(personal))
-    published = (list((ROOT / "docs").rglob("*.md")) + list((ROOT / "docs/evidence").glob("*.txt")) + [ROOT / "README.md"]
-                 + list((ROOT / "scripts").glob("*")) + list((ROOT / "tests").glob("*.py")) + list((ROOT / ".github").rglob("*.yml")))
-    for p in published:
-        if p.name == "test_hygiene.py" or not p.is_file():
+    skip_dirs = {".git", "__pycache__", ".pytest_cache", ".ansible", ".venv", "keys", "secrets"}
+    binary = {".png", ".gif", ".mp4", ".jpg", ".key", ".pub"}
+    for p in sorted(ROOT.rglob("*")):
+        rel = p.relative_to(ROOT).parts
+        if (p.name == "test_hygiene.py" or not p.is_file() or p.suffix in binary
+                or skip_dirs & set(rel) or rel[0].startswith("clab-")):
             continue
         if os.environ.get("LAB_REQUIRED") == "1" and p.name == "lab-validation.txt":
             continue   # being written by the run that executes this test; scrubbed at the end (collect_evidence.sh)
-        assert not bad.search(p.read_text()), f"{p}: {bad.search(p.read_text()).group(0)}"
+        text = p.read_text(errors="ignore")
+        assert not bad.search(text), f"{p}: {bad.search(text).group(0)}"

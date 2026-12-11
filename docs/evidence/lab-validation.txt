@@ -142,7 +142,7 @@ $ ./scripts/lab.sh up  (fresh deploy, then wait 40 s for BGP/BFD/OSPF/WireGuard 
 pytest 9.2.0 (pinned in requirements.txt)
 $ python3 -m pytest -v -rs tests/
 ============================= test session starts ==============================
-platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /root/pco-venv/bin/python3
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- <venv>/bin/python3
 cachedir: .pytest_cache
 rootdir: <repo>
 collecting ... collected 75 items

@@ -52,7 +52,7 @@ topology:
       entrypoint: python3 /webhook.py
     grafana:
       image: grafana/grafana:11.3.0@sha256:a0f881232a6fb71a0554a47d0fe2203b6888fe77f4cefb7ea62bed7eb54e13c3
-      env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:=lab}"}
+      env: {GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD}"}
       binds: [../monitoring/grafana/provisioning:/etc/grafana/provisioning, ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards]
       ports: ["127.0.0.1:3000:3000"]
     # ---- HQ (AS65010) ----

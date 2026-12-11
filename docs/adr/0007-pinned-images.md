@@ -13,8 +13,8 @@ compromised upstream tag would flow straight into the routers.
 - `images/frr/Dockerfile` starts `FROM quay.io/frrouting/frr:10.7.1@sha256:...` and installs the extra tools with
   exact `apk` versions (`nftables=1.1.3-r0`, ...).
 - `tests/test_hygiene.py` fails when a node image has no digest or an `apk add` package has no version.
-- The Grafana admin password keeps a deliberate local-only default (`lab`, overridable with `GRAFANA_ADMIN_PASSWORD`);
-  the port is bound to `127.0.0.1`, and the hygiene test allows exactly that one literal and nothing else.
+- The Grafana admin password has no default in the topology: it comes from `GRAFANA_ADMIN_PASSWORD`, or `lab.sh up`
+  generates a random one (`lab/secrets/`, git-ignored). The hygiene test allows no password literal.
 
 ## Consequences
 - Reproducible: the same repository state builds and runs the same software.

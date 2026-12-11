@@ -17,5 +17,6 @@ curl -s localhost:9093/api/v2/status | python3 -c 'import json,sys; print("  clu
 echo; echo "== Grafana provisioned dashboard (GET /api/search)"
 curl -s localhost:3000/api/search?query=Company
 echo; echo "== Grafana datasource health"
-curl -s -u "admin:${GRAFANA_ADMIN_PASSWORD:-lab}" localhost:3000/api/datasources/uid/prom/health
+GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-$(cat lab/secrets/grafana-admin-password)}
+curl -s -u "admin:$GRAFANA_ADMIN_PASSWORD" localhost:3000/api/datasources/uid/prom/health
 echo
