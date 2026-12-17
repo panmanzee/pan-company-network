@@ -63,14 +63,14 @@ jobs:
           docker run --rm -v "$PWD:/w" -w /w \
             aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7 fs \
             --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 \
-            --quiet --skip-dirs '**/.venv' .
+            --quiet --skip-dirs '**/.venv' --ignorefile /w/.trivyignore .
       - name: Generate Trivy SARIF report
         if: always()
         run: |
           docker run --rm -v "$PWD:/w" -w /w \
             aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7 fs \
             --scanners misconfig,secret --format sarif --output /w/trivy-results.sarif \
-            --skip-dirs '**/.venv' .
+            --skip-dirs '**/.venv' --ignorefile /w/.trivyignore .
       - name: Upload SARIF to GitHub Code Scanning
         if: always() && hashFiles('trivy-results.sarif') != ''
         uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3

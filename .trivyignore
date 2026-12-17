@@ -1,0 +1,3 @@
+# FRR router containers in Containerlab require root (NET_ADMIN) to configure kernel routing,
+# nftables firewall rules, VLAN bridges, and WireGuard interfaces.
+AVD-DS-0002
