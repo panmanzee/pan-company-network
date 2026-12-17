@@ -7,7 +7,7 @@ import yaml, jinja2
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 data = yaml.safe_load((ROOT / "data/addressing.yml").read_text())
-env = jinja2.Environment(loader=jinja2.FileSystemLoader(ROOT / "templates"),
+env = jinja2.Environment(loader=jinja2.FileSystemLoader(ROOT / "templates"),  # nosec B701 - renders router/firewall text configs, not HTML
                          keep_trailing_newline=True, trim_blocks=True, lstrip_blocks=True,
                          undefined=jinja2.StrictUndefined)
 

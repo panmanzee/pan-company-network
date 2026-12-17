@@ -13,6 +13,7 @@ Alertmanager and Grafana watch it. GitHub Actions checks the data, rendered conf
 equivalent and the file that implements it), then [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) (run it step by
 step with the real expected output). [docs/DESIGN.md](docs/DESIGN.md) is the architecture;
 [docs/adr/](docs/adr/) holds the design decisions (FRR, WireGuard, OSPF, nftables, dual ISP + BFD, monitoring).
+For enterprise documentation, see [docs/enterprise/PRD.md](docs/enterprise/PRD.md), [docs/enterprise/SECURITY-CONTROLS.md](docs/enterprise/SECURITY-CONTROLS.md), and [docs/enterprise/SOP-NETWORK-OPERATIONS.md](docs/enterprise/SOP-NETWORK-OPERATIONS.md).
 
 > **At a glance**
 > - **0.7 s** failover to the backup ISP when a link stays up but silently drops traffic (BFD); the same failure takes **170 s** without it (BGP hold timer). Measured by `scripts/drill_bfd.sh`.
