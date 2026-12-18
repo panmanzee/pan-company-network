@@ -1,9 +1,5 @@
 # pan-company-network
 
-![Demo: branch to HQ ping while the primary WAN fails silently, BFD failover to the second ISP, then restore](docs/demo/failover.gif)
-
-*Live run: continuous ping branch -> HQ over WireGuard, silent failure of the primary ISP link, BFD moves the default route to the second ISP in 0.83 s (5 of 67 pings lost), then the primary comes back ([MP4](docs/demo/failover.mp4), [how it was recorded](docs/demo/DEMO-NOTES.md)).*
-
 A small company network (HQ + branch + a simulated ISP) built as code: one YAML file holds every
 address, Python/Jinja2 renders the router and switch configs from it, Containerlab runs it, Ansible
 applies and verifies it (idempotently), and pytest checks that the network actually works. Prometheus,
@@ -13,6 +9,7 @@ Alertmanager and Grafana watch it. GitHub Actions checks the data, rendered conf
 equivalent and the file that implements it), then [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) (run it step by
 step with the real expected output). [docs/DESIGN.md](docs/DESIGN.md) is the architecture;
 [docs/adr/](docs/adr/) holds the design decisions (FRR, WireGuard, OSPF, nftables, dual ISP + BFD, monitoring).
+Documentation: [docs/enterprise/EXECUTIVE-BRIEF.md](docs/enterprise/EXECUTIVE-BRIEF.md), [docs/enterprise/PRD.md](docs/enterprise/PRD.md), [docs/enterprise/SECURITY-CONTROLS.md](docs/enterprise/SECURITY-CONTROLS.md), and [docs/enterprise/SOP-NETWORK-OPERATIONS.md](docs/enterprise/SOP-NETWORK-OPERATIONS.md).
 
 > **At a glance**
 > - **0.7 s** failover to the backup ISP when a link stays up but silently drops traffic (BFD); the same failure takes **170 s** without it (BGP hold timer). Measured by `scripts/drill_bfd.sh`.

@@ -2,10 +2,10 @@
 """In-lab alert receiver. Alertmanager POSTs here; every alert is appended to /tmp/alerts.jsonl
 and printed (docker logs). GET /alerts returns the log. Stands in for Discord/Slack/e-mail.
 Listens on the management address (eth0) only; WEBHOOK_BIND overrides it."""
-import json, os, subprocess, time
+import json, os, subprocess, tempfile, time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-LOG = "/tmp/alerts.jsonl"
+LOG = os.path.join(tempfile.gettempdir(), "alerts.jsonl")
 
 
 def mgmt_ip():
