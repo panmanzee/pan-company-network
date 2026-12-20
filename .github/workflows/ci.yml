@@ -44,3 +44,35 @@ jobs:
         run: ansible-playbook -i ansible/inventory.yml --syntax-check ansible/site.yml
       - name: Unit tests (lab tests skip without a running lab)
         run: pytest -v tests
+
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.12"}
+      - name: Install tools (pinned)
+        run: pip install -r requirements.txt
+      - name: Bandit SAST (scripts and monitoring)
+        run: bandit -r scripts monitoring -ll -q
+      - name: Trivy secret and misconfig scan (HIGH, CRITICAL fail the job)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w \
+            aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7 fs \
+            --scanners misconfig,secret --severity HIGH,CRITICAL --exit-code 1 \
+            --quiet --skip-dirs '**/.venv' --ignorefile /w/.trivyignore .
+      - name: Generate Trivy SARIF report
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w \
+            aquasec/trivy:0.58.1@sha256:ab70a02200597efa04748f210f793936eb647cbcdb0ea69cc30b226d6f5a22c7 fs \
+            --scanners misconfig,secret --format sarif --output /w/trivy-results.sarif \
+            --skip-dirs '**/.venv' --ignorefile /w/.trivyignore .
+      - name: Upload SARIF to GitHub Code Scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@107d1bed955603d0450c957e04541fd3660ec063  # v3
+        with:
+          sarif_file: trivy-results.sarif
